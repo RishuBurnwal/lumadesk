@@ -1,0 +1,99 @@
+# TASKS — one task at a time, in order
+
+PHASE A — SETUP AND PROOFS
+[x] T01 Orient. Record OS, Python version, git status/branch (never discard my uncommitted work),
+        available tools (git, gh, pip, ngrok, cloudflared, node), display type (Windows desktop /
+        X11 / Wayland / headless). Create branch feat/initial-release. Create SPEC.md, TASKS.md,
+        memory/ files. ACCEPT: memory/tools-status.md contains real command outputs.
+[ ] T02 Create venv, install pinned deps with platform markers. ACCEPT: pip freeze saved; an import
+        smoke test of every dependency prints OK (pywinpty only on Windows).
+[ ] T03 Feasibility proofs, each a throwaway script in memory/scratch/ printing PASS/FAIL, results
+        in memory/verified-commands.md, then delete the scripts: P1 mss grab one frame and print
+        size; P2 DPI awareness + pynput move cursor +10px and read it back (headless: SKIP and
+        say why); P3 JPEG encode benchmark Pillow vs simplejpeg on a real frame (ms per frame);
+        P4 PTY round-trip (`echo hello` through ConPTY/pty); P5 argon2 hash+verify time;
+        P6 PyJWT sign/verify and an alg=none token is rejected; P7 psutil interface list;
+        P8 two uvicorn servers in one asyncio loop + binary WebSocket echo; P9 ngrok API / cloudflared
+        presence (SKIP if not installed). ACCEPT: table of PASS/FAIL/SKIP with real numbers.
+
+PHASE B — CORE
+[ ] T04 Scaffold: minimal tree, pyproject.toml, requirements.txt, .gitignore (data dir, db, logs,
+        venv, evidence screenshots are allowed), LICENSE (MIT). ACCEPT: `python main.py --help`
+        prints usage; ruff passes.
+[ ] T05 Config + DB (D21): data dir, SQLite WAL, tables users, sessions, settings, audit_log,
+        default settings with server-side bounds. ACCEPT: unit tests for defaults, bounds, persistence.
+[ ] T06 First-run admin creation: console prompt (hidden input) when no users exist; if no TTY use
+        env var for one-time creation. Length rule D4. ACCEPT: test creates user, DB holds an
+        Argon2id hash (starts with $argon2id$), no plaintext anywhere (grep proof).
+[ ] T07 netinfo (D19) as pure functions + tests with a fake interface dict (docker/vbox/wsl
+        filtered, primary chosen). ACCEPT: tests pass.
+[ ] T08 tunnels (D20): ngrok detection with mocked HTTP (port match, 4041 case, no tunnel case),
+        optional child start. ACCEPT: tests pass; real ngrok check if installed else MANUAL-PENDING.
+[ ] T09 Startup banner: Local / Network / Tunnel lines, "not available" hints, HTTP/HTTPS warning,
+        admin line shown separately, firewall self-check result. ACCEPT: screenshot or raw console
+        capture in memory/evidence/.
+[ ] T10 Auth core (D3,D4): hasher in threadpool + semaphore, dummy-hash for unknown user,
+        progressive delay, global cap. ACCEPT: tests incl. 50 parallel logins do not freeze a
+        concurrent /healthz (measured latency recorded).
+[ ] T11 Sessions + JWT (D5,D6): create/verify/revoke, idle + absolute expiry, sweeper, "Still
+        there?" event. ACCEPT: tests with a fake clock for idle expiry, absolute expiry, revoke,
+        tampered token, expired token, alg=none, valid JWT with deleted row.
+[ ] T12 Server skeleton (D1,D2,D7,D8,D9): public app + admin app on two listeners, security
+        headers, Host/Origin checks, dynamic cookie flag. ACCEPT: tests: (a) route-enumeration test:
+        every route except login/static/healthz rejects unauthenticated requests; (b) /admin on the
+        public port = 404; (c) admin with wrong Host = 403; (d) WebSocket without cookie and with
+        wrong Origin are refused; (e) Secure flag absent on http, present on forwarded https.
+[ ] T13 Login/logout end-to-end with the public login page. ACCEPT: manual proof from a second
+        browser/device on the LAN URL (MANUAL-PENDING if not possible).
+[ ] T14 Idle timeout end-to-end: set timeout=1 min in settings, stay idle, see warning at T-60s,
+        see forced logout; change timeout live and see it apply. ACCEPT: evidence with timestamps.
+[ ] T15 Admin UI (settings, users, sessions list/revoke, "disconnect all"). ACCEPT: manual
+        screenshots; bounds tests reject invalid values server-side.
+[ ] T16 Audit log + viewer + export + retention (D21). ACCEPT: test greps logs/DB for passwords and
+        tokens and finds none.
+
+PHASE C — REMOTE CONTROL
+[ ] T17 Platform guards (D18) + capture thread + encoder (D12,D13,D14). ACCEPT: 30-second run
+        records fps, avg encode ms, CPU%; idle (no viewer) CPU near zero; Wayland/headless path
+        prints the clear message and the app still starts.
+[ ] T18 Viewer page: canvas rendering, cursor overlay, fps/quality display, "Still there?" modal.
+        ACCEPT: screenshot of a real remote view.
+[ ] T19 Input (D15,D16): schema-validated messages, coordinate mapping, mouse, keys, scroll,
+        toolbar, view_only enforced server-side. ACCEPT: automated schema/view-only tests; manual
+        proof: click 4 screen corners accurately and type text into Notepad/editor remotely.
+[ ] T20 Consent + indicator + kill switch (D10). ACCEPT: manual proof: approve, deny, 60 s timeout
+        deny, Disconnect button, Ctrl+C ends all sessions.
+[ ] T21 Terminal (D17): PTY wrapper, whitelist shells, resize, vendored xterm.js (+VENDOR.md
+        checksums), permission gate, default OFF. ACCEPT: manual proof: PowerShell `whoami`, then CMD;
+        then expire/kill the session and show with psutil that no child process remains.
+[ ] T22 Backpressure and limits: slow-client test (client stops reading) shows bounded memory;
+        max_viewers enforced. ACCEPT: recorded numbers.
+
+PHASE D — HARDENING AND SHIP
+[ ] T23 Attack pass with REAL attempts (scripts, not assumptions): unauthenticated route/WS
+        access, JWT tamper/none/expired/revoked, brute force + delay, user-enumeration timing
+        comparison, CSRF on admin, wrong Host, XSS payload in username/log viewer, path traversal on
+        static files, shell injection through shell-choice parameter, secrets in logs/repo.
+        ACCEPT: table of attempt -> result; fix every confirmed issue with a re-test.
+[ ] T24 ruff, bandit, pip-audit. ACCEPT: outputs saved; every finding fixed or justified in writing.
+[ ] T25 Full test run + GitHub Actions CI (lint + tests on Windows/Linux/macOS; headless Linux uses
+        xvfb for capture/input smoke tests; GUI behaviour is covered by manual proofs). ACCEPT: local
+        full run output; workflow file valid.
+[ ] T26 Docs: README (what/why, screenshots, quick start, 3-URL explanation, tunnel guide, platform
+        support table with honest limits, security model, FAQ, roadmap D26, "authorized use only"
+        notice), SECURITY.md (reporting + real findings from T23), CONTRIBUTING.md, CHANGELOG.md,
+        CODE_OF_CONDUCT.md, VENDOR.md. ACCEPT: every command in the README was actually run.
+[ ] T27 Independent re-check: re-derive every manual proof from scratch without reading your earlier
+        conclusion (fresh run or fresh read). Any mismatch reopens that task.
+[ ] T28 Mind tree (ONLY now, after everything passes): docs/mindmap.md as a Mermaid mindmap:
+        modules, data flow (browser -> public listener -> auth -> session -> stream/input/terminal),
+        admin listener, settings map, security layers. Verify each node against real code with grep.
+        graphify is optional; if it is not installed, skip it, do not install anything for this.
+[ ] T29 Publish: scan the working tree and git history for secrets (grep for key/token/password
+        patterns, check .gitignore covers data dir/db/logs); if I gave a repo URL use it, else
+        `gh repo create <name> --public --source=. --remote=origin` (if gh is missing or not logged
+        in, print the exact command and put it in memory/needs-user.md); push, tag v0.1.0, create a
+        release. ACCEPT: real `git log --oneline` and the repo URL.
+[ ] T30 Final report in Hinglish: what was built (with evidence paths), what was verified and what
+        was rejected, MANUAL-PENDING checklist for me, BLOCKED items, known limitations, remaining
+        risks, and a simple real-life-example explanation of how login, session and idle expiry work.
