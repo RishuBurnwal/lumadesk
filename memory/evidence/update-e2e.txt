@@ -1,0 +1,35 @@
+Lumadesk 0.2.0
+
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option> 
+  repo URL [https://github.com/RishuBurnwal/lumadesk]>   Live GitHub vs local:
+  changed : README.md
+  unchanged: 44 file(s)
+  apply these changes? [y/N]>   [ok] updated 1 file(s) from RishuBurnwal/lumadesk@feat/initial-release: README.md
+  restart Lumadesk to run the new code
+
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option> bye
+
+marker still present: False
+main.py                  same
+lumadesk/server.py       same
+web/static/viewer.js     same
+README.md                CHANGED
+wrote .update-tmp leftovers: []

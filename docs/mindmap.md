@@ -2,6 +2,9 @@
 
 Every node below exists in the code; paths are relative to the repository root.
 
+> Tests, evidence and CI live on the `feat/initial-release` development branch; the published
+> branch ships the product only.
+
 ```mermaid
 mindmap
   root((Lumadesk))

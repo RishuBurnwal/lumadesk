@@ -1,0 +1,39 @@
+Lumadesk 0.2.0 - first run
+  python modules missing: uvicorn, starlette, mss, pynput, jwt, psutil, argon2, PIL
+  There is no project venv yet.
+
+  1) Complete setup (create .venv, install dependencies, choose a tunnel)
+  0) Exit
+option> 
+== Complete setup ==
+  [ok] venv: C:\Users\rishu\AppData\Local\Temp\lumadesk-fresh\.venv\Scripts\python.exe
+  [ok] packages: dependencies installed
+
+  Tunnel to install/use:
+    1) skip (local network only)
+    2) ngrok
+    3) cloudflared
+  tunnel> 
+== Verify ==
+  [ok] python dependencies: all present
+  [ok] project venv: C:\Users\rishu\AppData\Local\Temp\lumadesk-fresh\.venv\Scripts\python.exe
+  [!!] tunnel: ngrok is installed but no token is saved
+  [!!] tunnel: ngrok: ngrok is installed but no token is saved
+  [!!] tunnel: cloudflared: cloudflared is not installed
+
+  Setup finished. Relaunching Lumadesk with the project venv...
+Lumadesk 0.2.0
+
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option> 
+
+venv exists: True
+venv import check: 0 venv imports ok

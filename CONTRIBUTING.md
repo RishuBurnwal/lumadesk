@@ -14,6 +14,9 @@ python main.py        # start from the menu
 
 ## Before you open a pull request
 
+The published branch ships the product only; tests and CI live on the
+`feat/initial-release` development branch. Work there, then run:
+
 ```bash
 ruff check .
 bandit -r lumadesk main.py
