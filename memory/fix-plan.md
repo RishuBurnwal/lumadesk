@@ -149,3 +149,20 @@
       the raw SQLite bytes + log bytes for all passwords and the live JWT — none present.
 - (e) Live proof + memory/evidence/T16-audit.csv; prune removed a planted 5-day-old row at a 1-day
       retention window.
+
+## T17
+- (a) Approach: one daemon thread owns mss (created inside the thread, D12) -> sampled-hash change
+      detection -> Pillow BGRX decode -> bilinear downscale to max_width -> JPEG -> one-slot buffer.
+      Viewers==0 makes the thread sleep (50 ms poll) so idle CPU is ~0. Adaptive scale lowers the
+      effective fps when a frame takes longer than the budget.
+- (b) Alternative: capture in the asyncio loop — rejected, mss grab blocks 40-60 ms here.
+- (c) New: lumadesk/capture.py, tests/test_capture.py; main starts/stops the engine and prints the
+      platform notice.
+- (d) Doubts found:
+  - "frames" counted skipped iterations too (identical-frame test showed 14 instead of 1). Now only
+    successful encodes increment frames; skips have their own counter.
+  - Hashing the full 8 MB raw took ~10 ms; now every 32nd byte (0.9 ms) with blake2b.
+  - Measured on this session: grab 40-55 ms, frombuffer 8 ms, resize 32 ms, JPEG 5 ms, so 12 fps is
+    not reachable here; adaptive scale settles at ~0.44 (5.7 fps). Documented, not a code bug.
+- (e) Evidence T17.txt + T17-frame.jpg: 30 s active (169 frames, 5.69 fps, encode 49.5 ms, CPU ~40%),
+  5 s idle (0 frames, CPU 0-1.6%), Wayland/headless/macOS notice text.

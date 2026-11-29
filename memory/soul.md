@@ -4,10 +4,11 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T16 — audit viewer/export/retention + secret-leak scan (2026-11-29). 5 audit tests + live proof.
+T17 — capture thread + encoder (2026-11-29). 7 tests; 30 s run 5.7 fps, encode 50 ms, CPU ~40%,
+idle CPU 0-1.6% (grab 55 ms + resize 32 ms dominate on this RDP-like session).
 
 ## Next task
-T17 — capture thread + Pillow encoder (D12–D14) with fps/CPU measurements.
+T18 — viewer page: canvas rendering, cursor overlay, stats, "Still there?" modal.
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import uvicorn
-from lumadesk import __version__, banner, netinfo, server, tunnels
+from lumadesk import __version__, banner, capture, netinfo, server, tunnels
 from lumadesk.auth import LoginThrottle, ensure_first_admin
 from lumadesk.config import default_data_dir
 from lumadesk.db import open_db
@@ -67,10 +67,19 @@ async def run(args: argparse.Namespace) -> int:
     db = open_db(args.data_dir)
     tunnel = None
     pub = adm = None
+    engine: capture.CaptureEngine | None = None
     try:
         ensure_first_admin(db)
         setup_logging(Path(args.data_dir) if args.data_dir else default_data_dir())
         get_logger().info("lumadesk starting (data dir %s)", db.path.parent)
+        platform = capture.detect_platform()
+        for line in capture.platform_notice(platform):
+            print(line, flush=True)
+        if platform.capture:
+            engine = capture.CaptureEngine(db.settings)
+            engine.start()
+        else:
+            get_logger().warning("capture disabled: %s", platform.message)
         sessions = SessionManager(db, load_or_create_secret(db.path.parent))
         public_port = args.port or server.find_free_port(8765, host=args.host)
         admin_port = server.find_free_port(public_port + 1)
@@ -126,6 +135,8 @@ async def run(args: argparse.Namespace) -> int:
         return 0
     finally:
         get_logger().info("lumadesk stopped")
+        if engine is not None:
+            engine.stop()
         if tunnel is not None:
             tunnel.stop()
         if pub is not None:

@@ -53,7 +53,7 @@ PHASE B — CORE
         tokens and finds none.
 
 PHASE C — REMOTE CONTROL
-[ ] T17 Platform guards (D18) + capture thread + encoder (D12,D13,D14). ACCEPT: 30-second run
+[x] T17 Platform guards (D18) + capture thread + encoder (D12,D13,D14). ACCEPT: 30-second run
         records fps, avg encode ms, CPU%; idle (no viewer) CPU near zero; Wayland/headless path
         prints the clear message and the app still starts.
 [ ] T18 Viewer page: canvas rendering, cursor overlay, fps/quality display, "Still there?" modal.
