@@ -722,6 +722,10 @@ async def _shell_open(
         return
     _shell_close(shell)
     name = message.get("shell") or terminal.default_shell() or ""
+    admin = message.get("admin", False)
+    if not isinstance(admin, bool):
+        await ws.send_json({"type": "shell_error", "reason": "admin must be a boolean"})
+        return
     loop = asyncio.get_running_loop()
 
     def on_output(data: bytes) -> None:
@@ -734,7 +738,8 @@ async def _shell_open(
         )
 
     try:
-        term = terminal.TerminalSession(str(name), on_output=on_output, on_exit=on_exit)
+        term = terminal.TerminalSession(str(name), on_output=on_output, on_exit=on_exit,
+                                        admin=admin)
     except ValueError as exc:
         await ws.send_json({"type": "shell_error", "reason": str(exc),
                             "shells": terminal.available_shells()})
@@ -745,12 +750,14 @@ async def _shell_open(
         await ws.send_json({"type": "shell_error", "reason": f"spawn_failed: {exc}"})
         return
     shell["session"] = term
-    ctx.db.audit("shell_opened", actor=session.username, detail=name)
+    ctx.db.audit("shell_opened", actor=session.username,
+                 detail=f"{name} ({'admin' if admin else 'user'})")
     await ws.send_json({
         "type": "shell_started",
         "shell": name,
+        "admin": admin,
         "shells": terminal.available_shells(),
-        "note": terminal.shell_platform_note(),
+        "note": terminal.shell_platform_note(admin),
     })
 
 

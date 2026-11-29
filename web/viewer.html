@@ -14,24 +14,9 @@
       <span id="stream-stats" class="muted-inline"></span>
       <span id="viewer-name" class="muted-inline"></span>
     </span>
-    <span class="toolbar-modes">
-      <label class="muted-inline">Pointer
-        <select id="pointer-mode" title="Mouse follows the pointer; trackpad moves relatively">
-          <option value="auto">auto</option>
-          <option value="mouse">mouse</option>
-          <option value="trackpad">trackpad</option>
-        </select>
-      </label>
-      <label class="muted-inline">Keys
-        <select id="keyboard-mode" title="Phone software keyboard or a physical keyboard">
-          <option value="auto">auto</option>
-          <option value="phone">phone</option>
-          <option value="physical">physical</option>
-        </select>
-      </label>
-      <button id="show-keyboard" type="button">Keyboard</button>
-    </span>
     <span class="toolbar-keys">
+      <button id="trackpad-toggle" type="button" title="Open the on-screen trackpad">Trackpad</button>
+      <button id="keyboard-toggle" type="button" title="Open the remote keyboard">Keyboard</button>
       <button type="button" data-combo="AltLeft,Tab" title="Alt+Tab">Alt+Tab</button>
       <button type="button" data-combo="ControlLeft,ShiftLeft,Escape" title="Task Manager">Ctrl+Shift+Esc</button>
       <button type="button" data-key="MetaLeft" title="Windows key">Win</button>
@@ -94,7 +79,13 @@
         <button id="terminal-toggle" type="button" hidden>Open terminal</button>
         <div class="term-panel" id="terminal-panel" hidden>
           <div class="term-toolbar">
+            <span class="term-icon" aria-hidden="true">&gt;_</span>
             <select id="terminal-shell" aria-label="shell"></select>
+            <select id="terminal-elevation" aria-label="launch mode"
+              title="Run the shell as the logged-in user or as administrator">
+              <option value="user">Launch normally</option>
+              <option value="admin">Launch as administrator</option>
+            </select>
             <button id="terminal-close" type="button">Close</button>
           </div>
           <div id="terminal" class="term-host"></div>
@@ -108,9 +99,29 @@
     <p id="still-there-text" class="muted">This session will end soon because of inactivity.</p>
     <button id="still-there-ok" type="button">I'm still here</button>
   </dialog>
-  <textarea id="soft-keyboard" class="soft-keyboard" rows="1" autocomplete="off"
-    autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Remote keyboard"
-    tabindex="-1"></textarea>
+  <section id="trackpad-panel" class="input-pad" hidden>
+    <div class="input-pad-head">
+      <h2>Trackpad</h2>
+      <span id="trackpad-status" class="muted-inline">ready</span>
+      <button id="trackpad-close" type="button">Close</button>
+    </div>
+    <div id="trackpad-surface" class="trackpad-surface" aria-label="Trackpad">
+      <span class="trackpad-hint">drag to move &middot; tap to click &middot; hold and drag
+        to drag &middot; two fingers to scroll or right-click</span>
+    </div>
+    <div class="row">
+      <button type="button" data-pad-click="left">Left click</button>
+      <button type="button" data-pad-click="right">Right click</button>
+    </div>
+  </section>
+  <section id="keyboard-panel" class="input-pad" hidden>
+    <div class="input-pad-head">
+      <h2>Remote keyboard</h2>
+      <button id="keyboard-close" type="button">Close</button>
+    </div>
+    <input id="remote-type" type="text" autocomplete="off" autocorrect="off"
+      autocapitalize="off" spellcheck="false" placeholder="Type here - keys go to the host">
+  </section>
   <script src="/vendor/xterm.js" defer></script>
   <script src="/static/link.js" defer></script>
   <script src="/static/transfer.js" defer></script>

@@ -173,6 +173,9 @@ function connect() {
     }
     const msg = JSON.parse(event.data);
     window.__lastMsg = msg.type;
+    window.__msgLog = window.__msgLog || [];
+    window.__msgLog.push(msg.type);
+    if (window.__msgLog.length > 100) window.__msgLog.shift();
     if (msg.type === "rejected") {
       window.__rejected = (window.__rejected || 0) + 1;
       window.__lastReject = msg;
@@ -285,6 +288,7 @@ document.addEventListener("visibilitychange", () => {
 const termToggle = document.getElementById("terminal-toggle");
 const termPanel = document.getElementById("terminal-panel");
 const termShell = document.getElementById("terminal-shell");
+const termElevation = document.getElementById("terminal-elevation");
 const termClose = document.getElementById("terminal-close");
 const termHost = document.getElementById("terminal");
 let term = null;
@@ -300,6 +304,15 @@ function termSend(payload) {
   if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
 }
 
+const SHELL_LABELS = {
+  powershell: "Windows PowerShell",
+  cmd: "Command Prompt",
+  pwsh: "PowerShell",
+  bash: "Bash",
+  zsh: "Zsh",
+  sh: "Shell",
+};
+
 async function loadTerminalAvailability() {
   try {
     const res = await fetch("/api/session", { cache: "no-store" });
@@ -313,7 +326,7 @@ async function loadTerminalAvailability() {
       for (const name of data.shells) {
         const option = document.createElement("option");
         option.value = name;
-        option.textContent = name;
+        option.textContent = SHELL_LABELS[name] || name;
         termShell.append(option);
       }
     } else {
@@ -358,7 +371,11 @@ if (termToggle) {
       ensureTerm();
       termPanel.hidden = false;
       termToggle.textContent = "Terminal open";
-      termSend({ type: "shell_open", shell: termShell.value });
+      termSend({
+        type: "shell_open",
+        shell: termShell.value,
+        admin: termElevation.value === "admin",
+      });
       setTimeout(fitTerm, 60);
     } else {
       closeTerminalUi();
@@ -379,7 +396,12 @@ connect();
 function sendInput(payload) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
   window.__inputSent = (window.__inputSent || 0) + 1;
-  if (payload.type === "mouse") window.__lastInput = payload;
+  if (payload.type === "mouse") {
+    window.__lastInput = payload;
+    window.__mouseLog = window.__mouseLog || [];
+    window.__mouseLog.push(payload);
+    if (window.__mouseLog.length > 80) window.__mouseLog.shift();
+  }
   if (payload.type === "wheel") {
     window.__wheelSent = (window.__wheelSent || 0) + 1;
     window.__lastWheel = payload;
@@ -398,45 +420,20 @@ function normalise(event) {
   return { x, y };
 }
 
-/* --- pointer + keyboard modes -------------------------------------------
-   Auto (default): a real pointer means absolute mouse behaviour, touch only
-   means trackpad (relative move, tap = click). A phone gets the software
-   keyboard; a desktop uses the physical one. Both can be overridden. */
-const pointerSelect = document.getElementById("pointer-mode");
-const keyboardSelect = document.getElementById("keyboard-mode");
-const keyboardButton = document.getElementById("show-keyboard");
-const softKeyboard = document.getElementById("soft-keyboard");
-const finePointer = window.matchMedia("(any-pointer: fine)");
-const coarsePointer = window.matchMedia("(pointer: coarse)");
+/* --- on-screen trackpad and keyboard ------------------------------------
+   The screen canvas always behaves like a mouse. The Trackpad and Keyboard
+   hot keys open floating pads: the trackpad moves the cursor relatively and
+   supports gestures, the keyboard sends typed characters and special keys. */
+const trackpadPanel = document.getElementById("trackpad-panel");
+const trackpadSurface = document.getElementById("trackpad-surface");
+const trackpadToggle = document.getElementById("trackpad-toggle");
+const trackpadStatus = document.getElementById("trackpad-status");
+const keyboardPanel = document.getElementById("keyboard-panel");
+const keyboardToggle = document.getElementById("keyboard-toggle");
+const remoteType = document.getElementById("remote-type");
 
-function storedPref(key, fallback) {
-  try { return localStorage.getItem(key) || fallback; } catch (err) { return fallback; }
-}
-function storePref(key, value) {
-  try { localStorage.setItem(key, value); } catch (err) { /* private mode */ }
-}
-
-let pointerPref = storedPref("lumadesk.pointer", "auto");
-let keyboardPref = storedPref("lumadesk.keyboard", "auto");
-
-function pointerMode() {
-  if (pointerPref === "mouse" || pointerPref === "trackpad") return pointerPref;
-  return finePointer.matches ? "mouse" : "trackpad";
-}
-function keyboardMode() {
-  if (keyboardPref === "phone" || keyboardPref === "physical") return keyboardPref;
-  return coarsePointer.matches || navigator.maxTouchPoints > 0 ? "phone" : "physical";
-}
-function syncModeUi() {
-  pointerSelect.value = pointerPref;
-  keyboardSelect.value = keyboardPref;
-  keyboardButton.hidden = keyboardMode() !== "phone";
-  keyboardButton.textContent = document.activeElement === softKeyboard ? "Hide keys" : "Keyboard";
-}
-function focusSoftKeyboard() {
-  if (keyboardMode() !== "phone") return;
-  softKeyboard.focus({ preventScroll: true });
-  syncModeUi();
+function setPadStatus(text) {
+  if (trackpadStatus) trackpadStatus.textContent = text;
 }
 
 let lastMove = 0;
@@ -477,103 +474,144 @@ function clickButton(button) {
   sendInput({ type: "mouse", action: "up", button });
 }
 
-const pointers = new Map();
+const padPointers = new Map();
 let pad = null;
 
-function pointerCentre() {
+function padCentre() {
   let x = 0;
   let y = 0;
-  for (const p of pointers.values()) { x += p.x; y += p.y; }
-  return { x: x / pointers.size, y: y / pointers.size };
+  for (const p of padPointers.values()) { x += p.x; y += p.y; }
+  return { x: x / padPointers.size, y: y / padPointers.size };
 }
 
 function padDown(event) {
   event.preventDefault();
-  canvas.setPointerCapture(event.pointerId);
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  if (pointers.size === 1) {
+  trackpadSurface.setPointerCapture(event.pointerId);
+  padPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (padPointers.size === 1) {
     pad = {
       lastX: event.clientX, lastY: event.clientY,
       startX: event.clientX, startY: event.clientY,
-      start: performance.now(), dragged: false, longFired: false,
+      start: performance.now(), moved: false, dragging: false,
       twoFinger: false, scrolled: false,
+      // Hold still, then move: press the left button so things can be dragged.
       longTimer: setTimeout(() => {
-        if (pad && !pad.dragged && pointers.size === 1) {
-          pad.longFired = true;
-          clickButton("right");
+        if (pad && !pad.moved && padPointers.size === 1) {
+          pad.dragging = true;
+          sendInput({ type: "mouse", action: "down", button: "left" });
+          setPadStatus("dragging");
         }
-      }, 550),
+      }, 450),
     };
-  } else if (pointers.size === 2 && pad) {
+  } else if (padPointers.size === 2 && pad) {
     clearTimeout(pad.longTimer);
     pad.twoFinger = true;
-    const centre = pointerCentre();
+    const centre = padCentre();
     pad.lastScrollX = centre.x;
     pad.lastScrollY = centre.y;
   }
 }
 
 function padMove(event) {
-  const tracked = pointers.get(event.pointerId);
+  const tracked = padPointers.get(event.pointerId);
   if (!tracked) return;
   tracked.x = event.clientX;
   tracked.y = event.clientY;
   if (!pad) return;
   event.preventDefault();
-  if (pointers.size >= 2) {
-    const centre = pointerCentre();
+  if (padPointers.size >= 2) {
+    const centre = padCentre();
     const dx = centre.x - pad.lastScrollX;
     const dy = centre.y - pad.lastScrollY;
     pad.lastScrollX = centre.x;
     pad.lastScrollY = centre.y;
     if (Math.abs(dx) + Math.abs(dy) > 1) {
       pad.scrolled = true;
+      setPadStatus("scrolling");
       // Fingers follow the content, so dragging down scrolls up (wire sign flips).
       sendWheel(-dx * 2, -dy * 2);
     }
     return;
   }
-  const dx = event.clientX - pad.lastX;
-  const dy = event.clientY - pad.lastY;
   const distance = Math.hypot(event.clientX - pad.startX, event.clientY - pad.startY);
-  if (!pad.dragged && distance > 8) {
-    pad.dragged = true;
+  if (!pad.moved && distance > 6) {
+    pad.moved = true;
     clearTimeout(pad.longTimer);
   }
-  if (!pad.dragged) return;
+  if (!pad.moved && !pad.dragging) return;
+  const dx = event.clientX - pad.lastX;
+  const dy = event.clientY - pad.lastY;
   pad.lastX = event.clientX;
   pad.lastY = event.clientY;
-  const rect = canvas.getBoundingClientRect();
+  const rect = trackpadSurface.getBoundingClientRect();
+  setPadStatus(pad.dragging ? "dragging" : "moving");
   sendMoveRel((dx / rect.width) * 1.8, (dy / rect.height) * 1.8);
 }
 
 function padUp(event) {
-  if (!pointers.has(event.pointerId)) return;
-  pointers.delete(event.pointerId);
-  if (pointers.size === 0 && pad) {
+  if (!padPointers.has(event.pointerId)) return;
+  padPointers.delete(event.pointerId);
+  if (padPointers.size === 0 && pad) {
     clearTimeout(pad.longTimer);
     const duration = performance.now() - pad.start;
-    if (pad.twoFinger) {
+    if (pad.dragging) {
+      sendInput({ type: "mouse", action: "up", button: "left" });
+    } else if (pad.twoFinger) {
       if (!pad.scrolled && duration < 400) clickButton("right");
-    } else if (!pad.dragged && !pad.longFired && duration < 450) {
+    } else if (!pad.moved && duration < 450) {
       clickButton("left");
-      focusSoftKeyboard();
     }
     pad = null;
-  } else if (pointers.size === 1 && pad) {
+    setPadStatus("ready");
+  } else if (padPointers.size === 1 && pad) {
     clearTimeout(pad.longTimer);
-    const only = pointers.values().next().value;
+    const only = padPointers.values().next().value;
     pad.lastX = only.x;
     pad.lastY = only.y;
-    pad.dragged = true;  // keep twoFinger so a two-finger tap still right-clicks
+    pad.moved = true;  // keep twoFinger so a two-finger tap still right-clicks
   }
 }
 
+trackpadSurface.addEventListener("pointerdown", padDown);
+trackpadSurface.addEventListener("pointermove", padMove);
+trackpadSurface.addEventListener("pointerup", padUp);
+trackpadSurface.addEventListener("pointercancel", padUp);
+trackpadSurface.addEventListener("contextmenu", (event) => event.preventDefault());
+
+for (const button of document.querySelectorAll("[data-pad-click]")) {
+  button.addEventListener("click", () => {
+    clickButton(button.dataset.padClick);
+    setPadStatus(`click ${button.dataset.padClick}`);
+  });
+}
+
+function togglePanel(panel, toggle, labels) {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  toggle.textContent = open ? labels[0] : labels[1];
+}
+
+trackpadToggle.addEventListener("click", () => {
+  togglePanel(trackpadPanel, trackpadToggle, ["Hide trackpad", "Trackpad"]);
+  if (!trackpadPanel.hidden) setPadStatus("ready");
+});
+document.getElementById("trackpad-close").addEventListener("click", () => {
+  trackpadPanel.hidden = true;
+  trackpadToggle.textContent = "Trackpad";
+});
+
+keyboardToggle.addEventListener("click", () => {
+  togglePanel(keyboardPanel, keyboardToggle, ["Hide keyboard", "Keyboard"]);
+  if (!keyboardPanel.hidden) remoteType.focus();
+  else remoteType.blur();
+});
+document.getElementById("keyboard-close").addEventListener("click", () => {
+  keyboardPanel.hidden = true;
+  keyboardToggle.textContent = "Keyboard";
+  remoteType.blur();
+});
+
 canvas.addEventListener("pointerdown", (event) => {
-  if (pointerMode() === "trackpad") {
-    padDown(event);
-    return;
-  }
   if (event.button > 2) return;
   const button = ["left", "middle", "right"][event.button] || "left";
   sendInput({ type: "mouse", action: "down", button, ...normalise(event) });
@@ -581,10 +619,6 @@ canvas.addEventListener("pointerdown", (event) => {
 });
 
 canvas.addEventListener("pointermove", (event) => {
-  if (pointerMode() === "trackpad") {
-    padMove(event);
-    return;
-  }
   const now = performance.now();
   if (now - lastMove < 33) return; // ~30 moves/s is plenty
   lastMove = now;
@@ -592,17 +626,8 @@ canvas.addEventListener("pointermove", (event) => {
 });
 
 canvas.addEventListener("pointerup", (event) => {
-  if (pointerMode() === "trackpad") {
-    padUp(event);
-    return;
-  }
   const button = ["left", "middle", "right"][event.button] || "left";
   sendInput({ type: "mouse", action: "up", button, ...normalise(event) });
-  if (event.pointerType === "touch") focusSoftKeyboard();
-});
-
-canvas.addEventListener("pointercancel", (event) => {
-  if (pointerMode() === "trackpad") padUp(event);
 });
 
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
@@ -612,29 +637,30 @@ canvas.addEventListener("wheel", (event) => {
   sendWheel(event.deltaX, event.deltaY);
 }, { passive: false });
 
-/* --- software keyboard ---------------------------------------------------- */
+/* --- remote keyboard pad -------------------------------------------------- */
 const SOFT_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", "Home", "End",
   "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
-softKeyboard.addEventListener("keydown", (event) => {
+remoteType.addEventListener("keydown", (event) => {
   if (SOFT_KEYS.has(event.code) || event.key === "Enter") {
-    sendInput({ type: "key", code: event.code === "Enter" || event.key === "Enter"
-      ? "Enter" : event.code, action: "press" });
+    sendInput({ type: "key",
+      code: event.code === "Enter" || event.key === "Enter" ? "Enter" : event.code,
+      action: "press" });
     event.preventDefault();
   }
 });
 
-softKeyboard.addEventListener("beforeinput", (event) => {
+remoteType.addEventListener("beforeinput", (event) => {
   if (event.inputType && event.inputType.startsWith("delete")) {
     sendInput({ type: "key", code: "Backspace", action: "press" });
     event.preventDefault();
   }
 });
 
-softKeyboard.addEventListener("input", (event) => {
+remoteType.addEventListener("input", (event) => {
   if (event.isComposing) return;  // wait for the IME to commit, then send the text
-  const text = softKeyboard.value;
-  softKeyboard.value = "";
+  const text = remoteType.value;
+  remoteType.value = "";
   for (const ch of text) {
     if (ch === "\n" || ch === "\r") {
       sendInput({ type: "key", code: "Enter", action: "press" });
@@ -643,30 +669,6 @@ softKeyboard.addEventListener("input", (event) => {
     }
   }
 });
-
-softKeyboard.addEventListener("focus", syncModeUi);
-softKeyboard.addEventListener("blur", syncModeUi);
-keyboardButton.addEventListener("click", () => {
-  if (document.activeElement === softKeyboard) softKeyboard.blur();
-  else focusSoftKeyboard();
-  syncModeUi();
-});
-pointerSelect.addEventListener("change", () => {
-  pointerPref = pointerSelect.value;
-  storePref("lumadesk.pointer", pointerPref);
-  pointers.clear();
-  pad = null;
-  syncModeUi();
-});
-keyboardSelect.addEventListener("change", () => {
-  keyboardPref = keyboardSelect.value;
-  storePref("lumadesk.keyboard", keyboardPref);
-  if (keyboardMode() !== "phone") softKeyboard.blur();
-  syncModeUi();
-});
-if (finePointer.addEventListener) finePointer.addEventListener("change", syncModeUi);
-if (coarsePointer.addEventListener) coarsePointer.addEventListener("change", syncModeUi);
-syncModeUi();
 
 const SENT_CODES = new Set([
   "Escape", "Tab", "Enter", "Backspace", "Delete", "Insert", "Home", "End",
@@ -703,7 +705,8 @@ window.addEventListener("keyup", (event) => {
   }
 });
 
-for (const button of document.querySelectorAll(".toolbar-keys button")) {
+for (const button of document.querySelectorAll(
+  ".toolbar-keys button[data-combo], .toolbar-keys button[data-key]")) {
   button.addEventListener("click", () => {
     const combo = button.dataset.combo;
     if (combo) {

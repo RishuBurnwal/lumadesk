@@ -54,12 +54,65 @@ def default_shell() -> str | None:
     return shells[0] if shells else None
 
 
-def argv_for(name: str) -> list[str]:
+def _is_elevated() -> bool:
+    """True when Lumadesk itself already runs with administrator/root rights."""
+    if IS_WINDOWS:
+        try:
+            import ctypes
+
+            return bool(ctypes.windll.shell32.IsUserAnAdmin())
+        except Exception:  # noqa: BLE001 - unknown platform state
+            return False
+    try:
+        return os.geteuid() == 0
+    except AttributeError:  # pragma: no cover - POSIX always has geteuid
+        return False
+
+
+def _windows_sudo_usable(sudo: str) -> bool:
+    """Windows sudo must be enabled and inline; a disabled one prints and exits."""
+    try:
+        proc = subprocess.run([sudo, "-h"], capture_output=True, text=True, timeout=5)
+    except Exception:  # noqa: BLE001 - probing must never break the shell path
+        return False
+    return "disabled" not in (proc.stdout + proc.stderr).lower()
+
+
+def admin_prefix() -> list[str] | None:
+    """Prefix that elevates the whitelisted shell, or None when that is impossible.
+
+    Windows uses the built-in sudo (inline mode). macOS/Linux use sudo and fall back to
+    pkexec. The password/consent prompt happens inside the PTY, so output stays remote.
+    """
+    if _is_elevated():
+        return []
+    if IS_WINDOWS:
+        sudo = shutil.which("sudo.exe") or shutil.which("sudo")
+        if not sudo or not _windows_sudo_usable(sudo):
+            return None
+        return [sudo]
+    if shutil.which("sudo"):
+        return ["sudo", "--"]
+    if shutil.which("pkexec"):
+        return ["pkexec"]
+    return None
+
+
+def argv_for(name: str, admin: bool = False) -> list[str]:
     if name not in SHELLS:
         raise ValueError("shell not allowed")
     if name not in available_shells():
         raise ValueError("shell not available on this host")
-    return list(SHELLS[name])
+    argv = list(SHELLS[name])
+    if not admin:
+        return argv
+    prefix = admin_prefix()
+    if prefix is None:
+        raise ValueError(
+            "administrator shell is not available: run Lumadesk as administrator or "
+            "install sudo (Windows 11: enable sudo in Settings > System > For developers)"
+        )
+    return prefix + argv
 
 
 def encode_output(data: bytes) -> str:
@@ -96,9 +149,10 @@ class TerminalSession:
 
     def __init__(self, name: str, on_output: Callable[[bytes], None],
                  on_exit: Callable[[], None] | None = None,
-                 size: tuple[int, int] | None = None) -> None:
-        self.argv = argv_for(name)
+                 size: tuple[int, int] | None = None, admin: bool = False) -> None:
+        self.argv = argv_for(name, admin=admin)
         self.name = name
+        self.admin = admin
         self.on_output = on_output
         self.on_exit = on_exit
         rows, cols = size or DEFAULT_SIZE
@@ -255,9 +309,13 @@ class TerminalSession:
         return killed
 
 
-def shell_platform_note() -> str:
+def shell_platform_note(admin: bool = False) -> str:
     if IS_WINDOWS:
-        return "ConPTY via pywinpty"
-    if sys.platform == "darwin":
-        return "pty on macOS"
-    return "pty on Linux"
+        note = "ConPTY via pywinpty"
+    elif sys.platform == "darwin":
+        note = "pty on macOS"
+    else:
+        note = "pty on Linux"
+    if admin:
+        note += "; administrator shell, answer the UAC/sudo prompt here"
+    return note

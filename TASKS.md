@@ -158,3 +158,14 @@ PHASE E — v0.2.0 (TREE MENU, NAMES, CLEAN PUBLISH)
         ACCEPT: tests/test_input.py additions, 264 tests pass, and
         memory/evidence/mobile-input.txt — 13/13 PASS with a Pixel-class touch profile plus a
         desktop mouse/keyboard run. Published as v0.2.1 (product-only main, tag + release).
+[x] T37 v0.2.2: revert the automatic keyboard/trackpad switching (the keyboard opened on every
+        tap). The canvas is always an exact mouse. New hot keys open floating pads: Trackpad
+        (bordered surface; relative drag, tap = left click, two-finger tap = right click,
+        two-finger drag = scroll, hold then drag keeps the left button down; Left/Right buttons)
+        and Keyboard (focused field; chars/Backspace/Enter/Tab/Esc/Delete/arrows reach the host).
+        Terminal gets friendly shell names plus a Launch as administrator dropdown (>_ icon),
+        Windows built-in sudo / POSIX sudo→pkexec, with a clear error when unavailable.
+        Fixed: toolbar buttons sending an empty key; flex overriding [hidden].
+        ACCEPT: tests/test_terminal.py admin tests, 275 tests + ruff, and
+        memory/evidence/pads-input.txt — 18/18 PASS (phone gestures, keyboard pad, shell labels,
+        admin request answered, desktop absolute mouse). Published as v0.2.2.

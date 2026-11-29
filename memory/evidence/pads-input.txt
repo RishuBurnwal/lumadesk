@@ -1,0 +1,24 @@
+  Firewall self-check: PASS (host can reach its own /healthz)
+  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (menu option 4) for internet access.
+
+  Press Ctrl+C to stop and return to the menu.
+[PASS] tapping the screen does not open a keyboard
+[PASS] trackpad pad opens with a visible border {'w': '1px', 'r': '12px', 'bg': 'radial-gradient(circle at 30% 18%, rgb(28, 36, 52), rgb(12, 16, 23))'}
+[PASS] drag on the pad moves relatively 6 moves
+[PASS] tap on the pad is a left click [{'type': 'mouse', 'action': 'down', 'button': 'left'}, {'type': 'mouse', 'action': 'up', 'button': 'left'}]
+[PASS] tap on the pad keeps the keyboard closed
+[PASS] hold and drag presses, moves and releases ['down', 'move_rel', 'move_rel', 'move_rel', 'move_rel', 'up']
+[PASS] two-finger tap on the pad right-clicks [{'type': 'mouse', 'action': 'down', 'button': 'right'}, {'type': 'mouse', 'action': 'up', 'button': 'right'}]
+[PASS] two-finger drag on the pad scrolls
+[PASS] pad right-click button works [{'type': 'mouse', 'action': 'down', 'button': 'right'}, {'type': 'mouse', 'action': 'up', 'button': 'right'}]
+[PASS] keyboard pad opens and focuses its input
+[PASS] typing in the pad reaches the host
+[PASS] pad backspace reaches the host
+[PASS] pad enter reaches the host
+[PASS] pad input stays empty
+[PASS] shell dropdown lists friendly names ['Windows PowerShell', 'Command Prompt']
+[PASS] elevation dropdown offers launch as administrator ['Launch normally', 'Launch as administrator']
+[PASS] admin shell request is answered ['frame', 'shell_error', 'frame', 'frame', 'frame', 'frame', 'frame', 'frame', 'frame', 'frame']
+[PASS] screen canvas still uses exact mouse positions {'type': 'mouse', 'action': 'up', 'button': 'left', 'x': 0.3473684210526316, 'y': 0.4697076023391813}
+[PASS] no rejected messages phone=None desktop=None
+RESULT: PASS

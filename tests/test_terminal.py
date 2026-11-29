@@ -24,6 +24,58 @@ def test_whitelist_only():
         terminal.argv_for("nope-shell")
 
 
+def test_admin_argv_uses_sudo_then_pkexec(monkeypatch):
+    monkeypatch.setattr(terminal, "IS_WINDOWS", False)
+    monkeypatch.setattr(terminal, "_is_elevated", lambda: False)
+    monkeypatch.setattr(terminal, "available_shells", lambda: ["bash"])
+    monkeypatch.setattr(terminal.shutil, "which",
+                        lambda name: "/usr/bin/sudo" if name == "sudo" else None)
+    assert terminal.argv_for("bash", admin=True) == ["sudo", "--", "/bin/bash", "-i"]
+    monkeypatch.setattr(terminal.shutil, "which",
+                        lambda name: "/usr/bin/pkexec" if name == "pkexec" else None)
+    assert terminal.argv_for("bash", admin=True) == ["pkexec", "/bin/bash", "-i"]
+
+
+def test_admin_argv_reuses_an_already_elevated_server(monkeypatch):
+    monkeypatch.setattr(terminal, "_is_elevated", lambda: True)
+    monkeypatch.setattr(terminal, "available_shells", lambda: ["bash"])
+    assert terminal.argv_for("bash", admin=True) == ["/bin/bash", "-i"]
+    assert terminal.argv_for("bash") == ["/bin/bash", "-i"]
+
+
+def test_admin_argv_accepts_windows_sudo(monkeypatch):
+    monkeypatch.setattr(terminal, "IS_WINDOWS", True)
+    monkeypatch.setattr(terminal, "_is_elevated", lambda: False)
+    monkeypatch.setattr(terminal, "_windows_sudo_usable", lambda sudo: True)
+    monkeypatch.setattr(terminal, "available_shells", lambda: ["cmd"])
+    monkeypatch.setattr(terminal.shutil, "which",
+                        lambda name: r"C:\Windows\System32\sudo.exe"
+                        if name in ("sudo.exe", "sudo") else None)
+    assert terminal.argv_for("cmd", admin=True) == [r"C:\Windows\System32\sudo.exe",
+                                                    "cmd.exe"]
+
+
+def test_disabled_windows_sudo_blocks_admin_shell(monkeypatch):
+    monkeypatch.setattr(terminal, "IS_WINDOWS", True)
+    monkeypatch.setattr(terminal, "_is_elevated", lambda: False)
+    monkeypatch.setattr(terminal, "_windows_sudo_usable", lambda sudo: False)
+    monkeypatch.setattr(terminal, "available_shells", lambda: ["cmd"])
+    monkeypatch.setattr(terminal.shutil, "which",
+                        lambda name: r"C:\Windows\System32\sudo.exe"
+                        if name in ("sudo.exe", "sudo") else None)
+    with pytest.raises(ValueError, match="administrator shell"):
+        terminal.argv_for("cmd", admin=True)
+
+
+def test_admin_argv_reports_a_missing_elevation_helper(monkeypatch):
+    monkeypatch.setattr(terminal, "IS_WINDOWS", False)
+    monkeypatch.setattr(terminal, "_is_elevated", lambda: False)
+    monkeypatch.setattr(terminal, "available_shells", lambda: ["bash"])
+    monkeypatch.setattr(terminal.shutil, "which", lambda name: None)
+    with pytest.raises(ValueError, match="administrator shell"):
+        terminal.argv_for("bash", admin=True)
+
+
 def test_available_shells_non_empty_on_supported_platforms():
     shells = terminal.available_shells()
     assert shells, "expected at least one shell on this platform"
@@ -91,8 +143,9 @@ class FakeEngine:
 class FakeTerminal:
     instances = []
 
-    def __init__(self, name, on_output, on_exit=None, size=None):
+    def __init__(self, name, on_output, on_exit=None, size=None, admin=False):
         self.name = name
+        self.admin = admin
         self.on_output = on_output
         self.on_exit = on_exit
         self.inputs = []
@@ -222,6 +275,31 @@ def test_unknown_shell_name_is_rejected(apps, monkeypatch):
         ws.send_text('{"type":"shell_open","shell":"rm -rf /"}')
         error = _drain_until(ws, "shell_error")
         assert "not allowed" in error["reason"]
+
+
+def test_admin_flag_must_be_boolean(apps):
+    ctx, public, _ = apps
+    ctx.db.set_setting("shell_enabled", 1)
+    with public.websocket_connect("/ws", headers={"origin": WS_ORIGIN,
+                                                  "cookie": _viewer_cookie(ctx)}) as ws:
+        ws.receive_json()
+        ws.send_text('{"type":"shell_open","shell":"bash","admin":"yes"}')
+        error = _drain_until(ws, "shell_error")
+        assert "boolean" in error["reason"]
+
+
+def test_admin_shell_request_is_forwarded(apps, monkeypatch):
+    ctx, public, _ = apps
+    ctx.db.set_setting("shell_enabled", 1)
+    monkeypatch.setattr(server.terminal, "TerminalSession", FakeTerminal)
+    FakeTerminal.instances.clear()
+    with public.websocket_connect("/ws", headers={"origin": WS_ORIGIN,
+                                                  "cookie": _viewer_cookie(ctx)}) as ws:
+        ws.receive_json()
+        ws.send_text('{"type":"shell_open","shell":"bash","admin":true}')
+        started = _drain_until(ws, "shell_started")
+        assert started["admin"] is True
+        assert FakeTerminal.instances[-1].admin is True
 
 
 def test_websocket_disconnect_closes_the_shell(apps, monkeypatch):

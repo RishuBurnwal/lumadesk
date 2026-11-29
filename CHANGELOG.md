@@ -3,6 +3,31 @@
 All notable changes to Lumadesk are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses semantic versioning.
 
+## [0.2.2] - 2026-11-29
+
+### Changed
+
+- **Reverted the automatic keyboard/trackpad detection.** Tapping the screen no longer opens a
+  keyboard and no longer switches input modes; the canvas is always the exact mouse.
+- New **Trackpad** hot key opens a floating, bordered trackpad pad that behaves like real
+  hardware: one-finger relative drag, tap to left-click, two-finger tap to right-click,
+  two-finger drag to scroll, and hold-then-drag keeps the left button down (drag and drop).
+  `Left click` and `Right click` buttons are included.
+- New **Keyboard** hot key opens a focused remote keyboard pad; characters, Backspace, Enter, Tab,
+  Escape, Delete and arrows go to the host (the phone keyboard opens from this pad only).
+
+### Added
+
+- **Launch as administrator** dropdown next to the shell dropdown (with a `>_` icon and friendly
+  shell names). Windows uses built-in sudo (inline); macOS/Linux use sudo, falling back to pkexec.
+  When elevation is unavailable the terminal explains why instead of failing silently.
+
+### Fixed
+
+- Trackpad/Keyboard toolbar buttons were caught by the special-key handler and sent an empty key.
+- `[hidden]` was overridden by flex panels, so hidden terminal/trackpad panels could intercept
+  clicks.
+
 ## [0.2.1] - 2026-11-29
 
 ### Added

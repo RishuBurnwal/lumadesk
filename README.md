@@ -23,9 +23,9 @@ anybody else's server.
 | Chat | Text both ways; each viewer has a host-visible display name (default `client`) |
 | Audio | Full-duplex WebRTC audio, one peer connection per viewer |
 | Multi-viewer | Up to `max_viewers` named clients at once, each with its own peer |
-| Phone / trackpad | Auto mouse vs trackpad, tap = click, two-finger scroll, phone keyboard |
+| Phone / trackpad | Trackpad pad: relative drag, tap, hold-to-drag, two-finger scroll and right-click |
 | Special keys | Alt+Tab, Ctrl+Shift+Esc, Win, Esc, Tab, Enter, arrows, Delete, Ctrl+C/V/Z/A, F11 |
-| Terminal | Whitelisted shells (PowerShell/CMD/bash/sh) on the host, gated per user |
+| Terminal | Whitelisted shells with a normal / administrator launch dropdown, gated per user |
 | Clipboard | Text relay with optional auto-sync (needs https or localhost) |
 | Files | Upload/download up to 50 MB with SHA256 integrity, per direction |
 | Admin console | Settings, users, sessions, audit log + CSV export, runtime stats |
@@ -81,17 +81,28 @@ Admin (local only): http://127.0.0.1:8766
   approve sessions and change settings from the host machine.
 - If the network line is missing, the machine has no LAN interface or the firewall blocked it.
 
-### Phone and trackpad input
+### Trackpad and keyboard pads
 
-The viewer chooses the right behaviour by itself and remembers your override in the browser:
+The screen itself always behaves like a mouse. The two hot keys at the start of the toolbar open
+floating pads, so nothing appears unless you ask for it:
 
-- **Pointer** — `auto` uses exact mouse positions when a mouse/trackpad is present. Without one
-  the screen becomes a trackpad: drag with one finger to move the cursor, tap to click, long-press
-  (or two-finger tap) to right-click, two-finger drag to scroll. Force `mouse` or `trackpad` from
-  the toolbar.
-- **Keys** — `auto` opens the phone's software keyboard on a touch device and uses the physical
-  keyboard on a desktop. Tapping the screen raises the phone keyboard; the `Keyboard` button
-  opens/closes it. Force `phone` or `physical` from the toolbar.
+- **Trackpad** — a bordered pad that behaves like a real one: drag with one finger to move the
+  cursor, tap to left-click, two-finger tap to right-click, two-finger drag to scroll, and
+  hold-then-drag to drag (the left button stays down while you move, so windows and selections
+  follow). `Left click` / `Right click` buttons are there too.
+- **Keyboard** — a focused text field: whatever you type, plus Backspace, Enter, Tab, Escape,
+  Delete and the arrow keys, is sent to the host. On a phone this opens its software keyboard.
+
+### Administrator shells
+
+The terminal panel has a shell dropdown with friendly names plus a second dropdown
+(`Launch normally` / `Launch as administrator`) next to the `>_` icon. Elevation runs inside the
+pane, so the password/consent prompt appears there:
+
+- **Windows** — uses the built-in `sudo` (enable it in *Settings → System → For developers*, inline
+  mode). If it is disabled and Lumadesk is not already elevated, the panel says so instead of
+  failing silently. Running Lumadesk as administrator also makes the option a no-op elevation.
+- **macOS / Linux** — uses `sudo` (falling back to `pkexec`); the prompt appears in the terminal.
 
 ### Tunnels
 
