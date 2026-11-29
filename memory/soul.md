@@ -6,6 +6,8 @@ Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewe
 ## Last finished task
 T19 — mouse/keyboard/scroll input (2026-11-29). 32 input tests + real Chromium proof: 4 probe
 corners clicked within 2 px and "hello lumadesk 123" typed into the probe window.
+Follow-up fix (same day): `python main.py` crashed on the system Python 3.15 (argon2/mss/pynput
+missing). main.py now self-boots into .venv and exposes a numbered menu only (no CLI flags).
 
 ## Next task
 T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disconnect, Ctrl+C.
@@ -26,6 +28,10 @@ T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disc
 - pynput: Button is a module attribute (`pynput.mouse.Button`), NOT `Controller.Button`.
 - Input injection: warp and press must happen in one call (down/up messages carry x,y) because a
   separate move then click races and lands on the old cursor position.
+- Entry point is menu-only: `python main.py` -> numbered options (start/port/host/tunnel/data dir).
+  Every option is chosen in the menu; there are no CLI flags to document or remember.
+- `python` on PATH is 3.15 without deps; main.py detects missing modules and re-runs itself via
+  `.venv\Scripts\python.exe` (subprocess.run), so the plain command works from any shell.
 
 ## Open problems
 - P9: cloudflared not installed (SKIP); ngrok agent not running (binary present). T08 real check = MANUAL-PENDING.

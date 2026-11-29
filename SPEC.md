@@ -1,7 +1,8 @@
 # SPEC — Design Decisions (verbatim from master prompt, section 3)
 
-D1  Two listeners, fail-closed. Public listener (login, viewer, WebSocket) on --port (default
-    8765; if busy pick the next free; print the real one). Admin listener is hard-bound to
+D1  Two listeners, fail-closed. Public listener (login, viewer, WebSocket) on the public port
+    (default 8765; if busy pick the next free; print the real one), chosen from the numbered menu
+    in main.py (there are no command-line flags). Admin listener is hard-bound to
     127.0.0.1 on a different port (public+1, next free). The admin app is NEVER mounted on the
     public listener (requesting /admin on the public port returns 404). Never decide "is this
     request local" from headers: a tunnel agent runs on this machine, so tunnel traffic arrives from
@@ -84,8 +85,9 @@ D19 Network info: LAN candidates = private IPv4 on interfaces that are up, exclu
     port). README must say plainly: reachability from other devices cannot be proven by the host;
     guest Wi-Fi/AP isolation and ISP CGNAT block inbound access, which is why tunnels exist.
 D20 Tunnels: ngrok = query http://127.0.0.1:4040..4045/api/tunnels, pick the tunnel whose
-    config.addr port equals OUR public port, prefer https. Start ngrok only with --tunnel ngrok
-    (`ngrok http <port>` as child, poll its API up to 15 s). cloudflared (--tunnel cloudflared) =
+    config.addr port equals OUR public port, prefer https. Start ngrok only when the menu tunnel
+    option is ngrok (`ngrok http <port>` as child, poll its API up to 15 s). cloudflared (menu
+    tunnel option cloudflared) =
     run `cloudflared tunnel --url http://localhost:<port>` with --metrics on a free local port;
     T03 must verify whether the hostname can be read from the metrics endpoint or must be parsed
     from the log (https://*.trycloudflare.com) and implement only the one that really works. Child

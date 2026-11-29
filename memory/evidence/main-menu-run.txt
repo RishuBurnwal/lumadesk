@@ -1,0 +1,61 @@
+=== PYTEST tests (all) (exit 0) ===
+........................................................................ [ 42%]
+........................................................................ [ 85%]
+.........................                                                [100%]
+============================== warnings summary ===============================
+tests\test_admin.py:7
+  C:\Users\rishu\Desktop\Remote control\tests\test_admin.py:7: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=== RUFF (exit 0) ===
+All checks passed!
+=== LIVE RUN via plain `python main.py` (exit 0) ===
+[lumadesk] created first admin 'alice' from environment variables
+Lumadesk 0.1.0
+
+Lumadesk 0.1.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Set public port      (8765)
+  3) Set bind address     (0.0.0.0)
+  4) Set tunnel           (none)
+  5) Set data directory   (C:\Users\rishu\.lumadesk)
+  6) Show version and paths
+  0) Exit
+option> data directory [C:\Users\rishu\.lumadesk]> 
+Lumadesk 0.1.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Set public port      (8765)
+  3) Set bind address     (0.0.0.0)
+  4) Set tunnel           (none)
+  5) Set data directory   (memory\scratch\menudata)
+  6) Show version and paths
+  0) Exit
+option> public port> 
+Lumadesk 0.1.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Set public port      (18931)
+  3) Set bind address     (0.0.0.0)
+  4) Set tunnel           (none)
+  5) Set data directory   (memory\scratch\menudata)
+  6) Show version and paths
+  0) Exit
+option> 
+Lumadesk 0.1.0 - remote support is ready
+
+  Local    : http://localhost:18931
+  Network  : http://10.119.88.73:18931   (primary)
+  Tunnel   : not available (choose option 4 in the menu)
+
+  Admin (local only): http://127.0.0.1:18932
+
+  Firewall self-check: PASS (host can reach its own /healthz)
+  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (menu option 4) for internet access.
+
+  Press Ctrl+C to stop and return to the menu.
+healthz=200 viewer=200 admin=200 login=200
+login page title: Lumadesk - sign in
+RESULT: PASS

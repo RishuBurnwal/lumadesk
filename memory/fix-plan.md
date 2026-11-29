@@ -200,3 +200,18 @@
 - (e) Live proof memory/evidence/T19.txt + T19-input.png: four probe corners hit within 2 px and
       "hello lumadesk 123" arrived exactly; view_only and non-controller sessions are covered by
       tests; Ctrl+Alt+Del is impossible (not synthesizable, not whitelisted).
+
+## main.py menu / venv bootstrap (follow-up after T19)
+- (a) Approach: main.py no longer uses argparse. It prints a numbered menu (start, port, host,
+      tunnel, data dir, info, exit) and keeps the settings in a RunConfig dataclass. Before any
+      third-party import it checks `importlib.util.find_spec` for the runtime modules and, when the
+      current interpreter lacks them, re-runs itself with `.venv\Scripts\python.exe`.
+- (b) Alternative: keep flags and tell the user to call the venv python — rejected: the user ran
+      `python main.py` and got ModuleNotFoundError; a menu is also what was requested.
+- (c) New: tests/test_main.py; main.py rewritten; banner warning and SPEC/needs-user wording no
+      longer mention --tunnel.
+- (d) Bug found: `os.execv` on Windows mangled the re-exec (the venv python received a bad path and
+      the menu never started). Replaced with `subprocess.run([venv, main.py])` + exit with its code.
+- (e) Live proof memory/evidence/main-menu-run.txt + main-menu-login.png: driven through the menu
+      (data dir + port), server ready, healthz/viewer/admin/login all 200, from both the venv and
+      the plain `python` command (auto re-exec).

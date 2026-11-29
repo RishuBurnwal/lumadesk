@@ -82,7 +82,7 @@ def render(
 
     if scheme == "http" and not tunnel_url:
         lines.append(
-            "  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (--tunnel) for "
-            "internet access."
+            "  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (menu option 4) "
+            "for internet access."
         )
     return "\n".join(lines)
