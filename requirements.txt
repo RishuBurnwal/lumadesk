@@ -1,0 +1,12 @@
+# Lumadesk runtime dependencies (pinned). Python 3.10+.
+# No numpy: simplejpeg depends on numpy, so Pillow is the JPEG encoder (decision in T03).
+fastapi==0.165.0
+uvicorn==0.55.0
+websockets==17.4
+mss==10.2.0
+pillow==13.0.0
+pynput==1.8.2
+argon2-cffi==25.1.0
+PyJWT==2.15.1
+psutil==7.2.2
+pywinpty==3.1.2 ; sys_platform == "win32"
