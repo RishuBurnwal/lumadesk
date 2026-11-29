@@ -75,6 +75,7 @@ async def run(args: argparse.Namespace) -> int:
             throttle=LoginThrottle(),
             public_port=public_port,
             admin_port=admin_port,
+            hub=server.SessionHub(),
         )
         pub_app = server.create_public_app(ctx)
         adm_app = server.create_admin_app(ctx)

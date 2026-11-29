@@ -6,11 +6,45 @@
   <title>Lumadesk - admin</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-  <main class="card">
-    <h1>Lumadesk admin</h1>
-    <p class="muted">Local-only settings. Host: <span id="host"></span></p>
-    <p class="status" id="health">checking...</p>
+<body class="admin">
+  <header class="toolbar">
+    <strong>Lumadesk admin</strong>
+    <span class="status" id="status">ready</span>
+  </header>
+
+  <main class="admin-grid">
+    <section class="panel">
+      <h2>Settings</h2>
+      <form id="settings-form">
+        <div id="settings-fields"></div>
+        <button type="submit">Save settings</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Users</h2>
+      <form id="user-form">
+        <label for="new-username">Username</label>
+        <input id="new-username" autocomplete="off" required>
+        <label for="new-password">Password</label>
+        <input id="new-password" type="password" autocomplete="new-password" required>
+        <label class="inline"><input id="new-can-control" type="checkbox" checked> can control</label>
+        <label class="inline"><input id="new-can-shell" type="checkbox"> can use terminal</label>
+        <button type="submit">Add user</button>
+      </form>
+      <table class="table" id="users-table">
+        <thead><tr><th>User</th><th>Control</th><th>Terminal</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="panel wide">
+      <h2>Sessions <button id="disconnect-all" type="button" class="danger">Disconnect all</button></h2>
+      <table class="table" id="sessions-table">
+        <thead><tr><th>User</th><th>IP</th><th>Idle left</th><th>Expires</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
   </main>
   <script src="/static/admin.js" defer></script>
 </body>

@@ -1,10 +1,177 @@
-document.getElementById("host").textContent = window.location.host;
+const statusLine = document.getElementById("status");
 
-fetch("/healthz")
-  .then((res) => res.json())
-  .then((data) => {
-    document.getElementById("health").textContent = data.ok ? "admin listener ok" : "error";
-  })
-  .catch(() => {
-    document.getElementById("health").textContent = "unreachable";
+function setStatus(text, bad = false) {
+  statusLine.textContent = text;
+  statusLine.classList.toggle("error", bad);
+}
+
+async function api(path, options = {}) {
+  const headers = { "X-RL-Admin": "1", ...(options.headers || {}) };
+  if (options.body) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `${res.status} ${res.statusText}`);
+  return data;
+}
+
+async function guard(fn) {
+  try {
+    await fn();
+  } catch (err) {
+    setStatus(err.message, true);
+  }
+}
+
+/* --- settings ----------------------------------------------------------- */
+async function loadSettings() {
+  const { settings, spec } = await api("/api/settings");
+  const wrap = document.getElementById("settings-fields");
+  wrap.replaceChildren();
+  for (const [name, meta] of Object.entries(spec)) {
+    const label = document.createElement("label");
+    label.textContent = name;
+    const input = document.createElement("input");
+    input.dataset.name = name;
+    input.dataset.kind = meta.kind;
+    if (meta.kind === "bool") {
+      input.type = "checkbox";
+      input.checked = Boolean(settings[name]);
+      label.classList.add("inline");
+      label.prepend(input);
+    } else {
+      input.type = "number";
+      input.min = String(meta.lo);
+      input.max = String(meta.hi);
+      input.value = String(settings[name]);
+      label.append(input);
+    }
+    wrap.append(label);
+  }
+}
+
+document.getElementById("settings-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  guard(async () => {
+    const values = {};
+    for (const input of document.querySelectorAll("#settings-fields input")) {
+      values[input.dataset.name] =
+        input.dataset.kind === "bool" ? input.checked : Number(input.value);
+    }
+    await api("/api/settings", { method: "PUT", body: JSON.stringify(values) });
+    setStatus("settings saved");
   });
+});
+
+/* --- users -------------------------------------------------------------- */
+function button(text, onClick, cls = "") {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = text;
+  b.className = cls;
+  b.addEventListener("click", () => guard(onClick));
+  return b;
+}
+
+async function loadUsers() {
+  const { users } = await api("/api/users");
+  const body = document.querySelector("#users-table tbody");
+  body.replaceChildren();
+  for (const user of users) {
+    const row = document.createElement("tr");
+    for (const cell of [user.username, user.can_control ? "yes" : "no",
+      user.can_shell ? "yes" : "no"]) {
+      const td = document.createElement("td");
+      td.textContent = cell;
+      row.append(td);
+    }
+    const actions = document.createElement("td");
+    actions.className = "actions";
+    actions.append(
+      button("Reset password", async () => {
+        const password = window.prompt(`New password for ${user.username} (min 10 chars)`);
+        if (!password) return;
+        await api(`/api/users/${encodeURIComponent(user.username)}/password`, {
+          method: "POST", body: JSON.stringify({ password }),
+        });
+        setStatus(`password reset for ${user.username}`);
+      }),
+      button("Delete", async () => {
+        if (!window.confirm(`Delete ${user.username}?`)) return;
+        await api(`/api/users/${encodeURIComponent(user.username)}`, { method: "DELETE" });
+        await loadUsers();
+        setStatus(`deleted ${user.username}`);
+      }, "danger"),
+    );
+    row.append(actions);
+    body.append(row);
+  }
+}
+
+document.getElementById("user-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  guard(async () => {
+    const body = {
+      username: document.getElementById("new-username").value,
+      password: document.getElementById("new-password").value,
+      can_control: document.getElementById("new-can-control").checked,
+      can_shell: document.getElementById("new-can-shell").checked,
+    };
+    await api("/api/users", { method: "POST", body: JSON.stringify(body) });
+    event.target.reset();
+    document.getElementById("new-can-control").checked = true;
+    await loadUsers();
+    setStatus(`added ${body.username}`);
+  });
+});
+
+/* --- sessions ----------------------------------------------------------- */
+function timeLeft(seconds) {
+  if (seconds <= 0) return "expired";
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m > 0 ? `${m}m ${s}s` : `${s}s`;
+}
+
+async function loadSessions() {
+  const { sessions } = await api("/api/sessions");
+  const body = document.querySelector("#sessions-table tbody");
+  body.replaceChildren();
+  for (const session of sessions) {
+    const row = document.createElement("tr");
+    const cells = [
+      session.username,
+      session.ip || "-",
+      session.active ? timeLeft(session.idle_left) : "expired",
+      new Date(session.expires_at * 1000).toLocaleTimeString(),
+    ];
+    for (const cell of cells) {
+      const td = document.createElement("td");
+      td.textContent = cell;
+      row.append(td);
+    }
+    const actions = document.createElement("td");
+    actions.className = "actions";
+    actions.append(button("Revoke", async () => {
+      await api(`/api/sessions/${encodeURIComponent(session.jti)}/revoke`, { method: "POST" });
+      await loadSessions();
+      setStatus(`revoked ${session.username}`);
+    }, "danger"));
+    row.append(actions);
+    body.append(row);
+  }
+}
+
+document.getElementById("disconnect-all").addEventListener("click", () => {
+  guard(async () => {
+    const { revoked } = await api("/api/sessions/disconnect_all", { method: "POST" });
+    await loadSessions();
+    setStatus(`disconnected ${revoked} session(s)`);
+  });
+});
+
+/* --- boot --------------------------------------------------------------- */
+guard(async () => {
+  await Promise.all([loadSettings(), loadUsers(), loadSessions()]);
+  setStatus("ready");
+});
+setInterval(() => guard(loadSessions), 5000);

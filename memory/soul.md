@@ -4,10 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T14 — idle timeout end-to-end (2026-11-29). 6 timeout tests + live timers proof.
+T15 — admin UI + API (2026-11-29). 15 admin tests + live API proof. Screenshot MANUAL-PENDING (M4).
 
 ## Next task
-T15 — admin UI (settings, users, sessions, disconnect all) with server-side bounds.
+T16 — audit log viewer + export + retention (D21), with a no-secrets grep test.
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

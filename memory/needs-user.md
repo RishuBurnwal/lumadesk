@@ -20,3 +20,10 @@ the LAN is not available to the agent. Steps for you:
 1. Start Lumadesk on the host PC.
 2. On another device open the "Network" URL from the banner, sign in, confirm the viewer page, then
    sign out and confirm you land back on /login.
+
+### M4 — T15 admin UI screenshot
+The admin API and page are proven live (memory/evidence/T15.txt), but no Chrome/Edge/Playwright is
+available in this environment for a screenshot. Steps for you:
+1. Start Lumadesk, open the "Admin" URL from the banner.
+2. Change a setting, add/delete a user, revoke a session, click "Disconnect all" — take screenshots
+   and keep them in memory/evidence/.

@@ -1,0 +1,42 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 15 items
+
+tests\test_admin.py ...............                                      [100%]
+
+============================== warnings summary ===============================
+tests\test_admin.py:7
+  C:\Users\rishu\Desktop\Remote control\tests\test_admin.py:7: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 15 passed, 1 warning in 2.32s ========================
+===RUFF=== 
+All checks passed!
+===LIVE-ADMIN-API=== 
+[lumadesk] created first admin 'alice' from environment variables
+GET admin / (page)                     -> 200 <!doctype html> <html lang="en"> <head>   <meta charset="utf-8">   <meta name="viewport" c
+GET /api/settings                      -> 200 {"settings":{"session_timeout_min":15,"session_max_hours":12,"max_viewers":1,"fps":12,"jpe
+   fps default: 12 | fps bounds: {'default': 12, 'lo': 1, 'hi': 30, 'kind': 'int'}
+PUT fps=0 (out of bounds)              -> 400 {"detail":"out of bounds [1,30]: 0"}
+PUT fps=99 (out of bounds)             -> 400 {"detail":"out of bounds [1,30]: 99"}
+PUT unknown key                        -> 400 {"detail":"unknown setting(s): hack"}
+PUT fps=15                             -> 200 {"settings":{"fps":15}}
+PUT without X-RL-Admin                 -> 403 {"detail":"missing X-RL-Admin"}
+PUT with foreign Origin                -> 403 {"detail":"bad origin"}
+DELETE alice (last user)               -> 400 {"detail":"cannot delete the last user"}
+POST create bob                        -> 201 {"ok":true}
+POST duplicate bob                     -> 409 {"detail":"cannot create user: UNIQUE constraint failed: users.username"}
+public login bob                       -> 200 {"ok":true,"approved":true,"jti":"aa316f3c6a31410493e94278ea84f26d","redirect":"/"}
+   sessions: [('bob', True, 899)]
+POST revoke bob's session              -> 200 {"ok":true}
+public / after revoke                  -> 303 
+public login bob again                 -> 200 {"ok":true,"approved":true,"jti":"c51feed6a7224d3eaf25b41f5ce2839e","redirect":"/"}
+POST disconnect_all                    -> 200 {"ok":true,"revoked":1}
+POST bob password reset                -> 200 {"ok":true}
+DELETE bob (2 users now)               -> 200 {"ok":true}
+audit: ['admin_created', 'disconnect_all', 'login_ok', 'password_reset', 'session_revoked', 'settings_changed', 'user_created', 'user_deleted']
+users left: ['alice']

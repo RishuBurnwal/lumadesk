@@ -7,6 +7,7 @@ import contextlib
 import ipaddress
 import json
 import socket
+import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,7 @@ from pydantic import BaseModel
 from starlette.websockets import WebSocketDisconnect
 
 from . import auth
+from .config import SETTINGS_SPEC
 from .db import Database
 from .sessions import Session, SessionManager
 
@@ -68,6 +70,7 @@ class AppContext:
     public_port: int
     admin_port: int
     secure_cookie: bool = False
+    hub: SessionHub | None = None  # shared with the admin app so revoke can close sockets
 
 
 # --- request helpers (D2, D7) ---------------------------------------------
@@ -151,6 +154,17 @@ class LoginBody(BaseModel):
     next: str = "/"
 
 
+class UserBody(BaseModel):
+    username: str
+    password: str
+    can_control: bool = True
+    can_shell: bool = False
+
+
+class PasswordBody(BaseModel):
+    password: str
+
+
 LOGIN_PAGE = WEB_DIR / "login.html"
 VIEWER_PAGE = WEB_DIR / "viewer.html"
 ADMIN_PAGE = WEB_DIR / "admin.html"
@@ -181,7 +195,8 @@ def _apply_security_headers(response: Response) -> Response:
 
 # --- public app (D1) -------------------------------------------------------
 def create_public_app(ctx: AppContext) -> FastAPI:
-    hub = SessionHub()
+    hub = ctx.hub if ctx.hub is not None else SessionHub()
+    ctx.hub = hub
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -356,6 +371,118 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
     @app.get("/")
     def admin_page() -> Response:
         return FileResponse(ADMIN_PAGE)
+
+    # --- settings ---------------------------------------------------------
+    @app.get("/api/settings")
+    def get_settings() -> Response:
+        spec = {
+            name: {"default": s.default, "lo": s.lo, "hi": s.hi, "kind": s.kind}
+            for name, s in SETTINGS_SPEC.items()
+        }
+        return JSONResponse({"settings": ctx.db.settings(), "spec": spec})
+
+    @app.put("/api/settings")
+    def update_settings(values: dict[str, object]) -> Response:
+        unknown = sorted(set(values) - set(SETTINGS_SPEC))
+        if unknown:
+            return JSONResponse({"detail": f"unknown setting(s): {', '.join(unknown)}"},
+                                status_code=400)
+        try:
+            clean = ctx.db.update_settings(values)
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        ctx.db.audit("settings_changed", detail=json.dumps(values, sort_keys=True))
+        return JSONResponse({"settings": clean})
+
+    # --- users ------------------------------------------------------------
+    @app.get("/api/users")
+    def list_users() -> Response:
+        rows = ctx.db.query(
+            "SELECT id, username, can_control, can_shell, created_at FROM users ORDER BY id"
+        )
+        return JSONResponse({"users": [dict(r) for r in rows]})
+
+    @app.post("/api/users")
+    async def add_user(body: UserBody) -> Response:
+        try:
+            await asyncio.to_thread(
+                auth.create_user, ctx.db, body.username, body.password,
+                can_control=body.can_control, can_shell=body.can_shell,
+            )
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        except Exception as exc:  # sqlite UNIQUE violation
+            return JSONResponse({"detail": f"cannot create user: {exc}"}, status_code=409)
+        ctx.db.audit("user_created", actor=body.username)
+        return JSONResponse({"ok": True}, status_code=201)
+
+    @app.post("/api/users/{username}/password")
+    async def reset_password(username: str, body: PasswordBody) -> Response:
+        if auth.get_user(ctx.db, username) is None:
+            return JSONResponse({"detail": "no such user"}, status_code=404)
+        try:
+            hashed = await auth.hash_password_async(body.password)
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        ctx.db.execute("UPDATE users SET password_hash = ? WHERE username = ?", (hashed, username))
+        ctx.sessions.revoke_user(username)
+        ctx.db.audit("password_reset", actor=username)
+        return JSONResponse({"ok": True})
+
+    @app.delete("/api/users/{username}")
+    def delete_user(username: str) -> Response:
+        if auth.get_user(ctx.db, username) is None:
+            return JSONResponse({"detail": "no such user"}, status_code=404)
+        count = ctx.db.query("SELECT COUNT(*) AS n FROM users")[0]["n"]
+        if count <= 1:
+            return JSONResponse({"detail": "cannot delete the last user"}, status_code=400)
+        ctx.sessions.revoke_user(username)
+        ctx.db.execute("DELETE FROM users WHERE username = ?", (username,))
+        ctx.db.audit("user_deleted", actor=username)
+        return JSONResponse({"ok": True})
+
+    # --- sessions ---------------------------------------------------------
+    @app.get("/api/sessions")
+    def list_sessions() -> Response:
+        now = time.time()
+        sessions = []
+        for s in ctx.sessions.list_all():
+            idle_left = ctx.sessions.seconds_until_idle_expiry(s)
+            sessions.append({
+                "jti": s.jti,
+                "username": s.username,
+                "ip": s.ip,
+                "approved": s.approved,
+                "controller": s.controller,
+                "created_at": s.created_at,
+                "last_activity": s.last_activity,
+                "expires_at": s.expires_at,
+                "idle_left": max(0, int(idle_left)),
+                "active": idle_left > 0 and s.expires_at > now,
+            })
+        return JSONResponse({"sessions": sessions})
+
+    @app.post("/api/sessions/{jti}/revoke")
+    async def revoke_session(jti: str) -> Response:
+        session = ctx.sessions.get(jti)
+        if session is None:
+            return JSONResponse({"detail": "no such session"}, status_code=404)
+        ctx.sessions.revoke(jti)
+        if ctx.hub is not None:
+            await ctx.hub.close_jti(jti, reason="revoked by host")
+        ctx.db.audit("session_revoked", actor=session.username, detail=jti)
+        return JSONResponse({"ok": True})
+
+    @app.post("/api/sessions/disconnect_all")
+    async def disconnect_all() -> Response:
+        count = 0
+        for session in ctx.sessions.list_all():
+            ctx.sessions.revoke(session.jti)
+            if ctx.hub is not None:
+                await ctx.hub.close_jti(session.jti, reason="disconnected by host")
+            count += 1
+        ctx.db.audit("disconnect_all", detail=str(count))
+        return JSONResponse({"ok": True, "revoked": count})
 
     return app
 

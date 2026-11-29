@@ -47,7 +47,7 @@ PHASE B — CORE
         browser/device on the LAN URL (MANUAL-PENDING if not possible).
 [x] T14 Idle timeout end-to-end: set timeout=1 min in settings, stay idle, see warning at T-60s,
         see forced logout; change timeout live and see it apply. ACCEPT: evidence with timestamps.
-[ ] T15 Admin UI (settings, users, sessions list/revoke, "disconnect all"). ACCEPT: manual
+[x] T15 Admin UI (settings, users, sessions list/revoke, "disconnect all"). ACCEPT: manual
         screenshots; bounds tests reject invalid values server-side.
 [ ] T16 Audit log + viewer + export + retention (D21). ACCEPT: test greps logs/DB for passwords and
         tokens and finds none.

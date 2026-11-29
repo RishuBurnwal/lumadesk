@@ -126,3 +126,14 @@
     and no audit event was written. Now the stored row is checked before verify().
 - (e) Proved live: pings leave last_activity untouched; expiring 2,1,0 then close 4000 at +3.5 s;
     0 sessions left; audit has session_expired.
+
+## T15
+- (a) Approach: admin REST API on the localhost listener (settings/users/sessions); the UI builds
+      its form from a /api/settings spec payload, so bounds live in one place (config.SETTINGS_SPEC).
+- (b) Alternative: HTML form posts — rejected, no inline JS under the CSP and JSON errors are clearer.
+- (c) New: tests/test_admin.py; rewritten web/admin.html + web/static/admin.js; SessionHub shared via
+      AppContext so a revoke closes the live socket immediately.
+- (d) Doubts: mutation CSRF (needs X-RL-Admin + exact Origin on POST/PUT/DELETE), last-user deletion
+      (blocked), duplicate user (409), password reset also revokes that user's sessions.
+- (e) Live proof: out-of-bounds 400s, unknown key, missing header / foreign origin 403, user CRUD,
+      login, session list/revoke, disconnect_all, audit events. Screenshot MANUAL-PENDING (M4).
