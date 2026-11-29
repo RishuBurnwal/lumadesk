@@ -276,7 +276,7 @@ def menu() -> int:
         elif choice == "6":
             print(f"  version      : {__version__}")
             print(f"  data dir     : {config.resolved_data_dir}")
-            print(f"  database     : {config.resolved_data_dir / 'lumadesk.db'}")
+            print(f"  database     : {config.resolved_data_dir / 'config.db'}")
             print(f"  python       : {sys.executable}")
             print(f"  project venv : {_project_venv_python() or 'not found'}")
         else:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import base64
 import os
 import shutil
-import subprocess
+import subprocess  # nosec B404 - launches only the fixed shell whitelist, never a built command
 import sys
 import threading
 from collections.abc import Callable
