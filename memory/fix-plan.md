@@ -104,3 +104,12 @@
   - Derived from P8: QuietServer.capture_signals() override is mandatory for two listeners.
 - (e) Test caveat: starlette TestClient dials ws://testserver, so WS tests use origin
       http://testserver (documented in the test file).
+
+## T13
+- (a) Approach: login response returns `redirect` computed by a pure `safe_next()` allowlist;
+      login.js forwards `?next=`; /login redirects to / when already signed in.
+- (b) Alternative: server-side form POST + 303 — rejected, JSON keeps the page CSP-clean and
+      the client shows inline errors.
+- (c) Existing files extended (server.py, login.js, tests). No new module.
+- (d) Could be wrong: open redirect. safe_next rejects scheme, "//", backslash, CR/LF; covered by
+      11 bad-input parametrized cases + a live 200/redirect "/" proof.

@@ -97,10 +97,20 @@ def session_from_request(ctx: AppContext, request: Request) -> Session | None:
     return ctx.sessions.verify(token) if token else None
 
 
+def safe_next(value: str | None) -> str:
+    """Allow only same-origin relative redirects (no scheme, no '//', no backslashes)."""
+    if not value or not value.startswith("/") or value.startswith("//"):
+        return "/"
+    if "\\" in value or "\r" in value or "\n" in value or value.startswith("/\t"):
+        return "/"
+    return value
+
+
 # --- pydantic bodies -------------------------------------------------------
 class LoginBody(BaseModel):
     username: str
     password: str
+    next: str = "/"
 
 
 LOGIN_PAGE = WEB_DIR / "login.html"
@@ -147,7 +157,9 @@ def create_public_app(ctx: AppContext) -> FastAPI:
         return {"ok": True}
 
     @app.get("/login")
-    def login_page():
+    def login_page(request: Request) -> Response:
+        if session_from_request(ctx, request) is not None:
+            return RedirectResponse("/", status_code=303)
         return FileResponse(LOGIN_PAGE)
 
     @app.post("/api/login")
@@ -166,7 +178,10 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             user.username, ip=ip, approved=approved, controller=user.can_control and approved
         )
         ctx.db.audit("login_ok", actor=user.username, detail=ip)
-        response = JSONResponse({"ok": True, "approved": approved, "jti": session.jti})
+        response = JSONResponse(
+            {"ok": True, "approved": approved, "jti": session.jti,
+             "redirect": safe_next(body.next)}
+        )
         set_session_cookie(response, token, request)
         return response
 
@@ -183,7 +198,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
     @app.get("/")
     def viewer(request: Request) -> Response:
         if session_from_request(ctx, request) is None:
-            return RedirectResponse("/login", status_code=303)
+            return RedirectResponse("/login?next=/", status_code=303)
         return FileResponse(VIEWER_PAGE)
 
     @app.websocket("/ws")

@@ -187,7 +187,43 @@ def test_ws_approved_accepted(ctx, public):
 
 def test_viewer_redirects_without_session(public):
     resp = public.get("/", follow_redirects=False)
-    assert resp.status_code == 303 and resp.headers["location"] == "/login"
+    assert resp.status_code == 303 and resp.headers["location"] == "/login?next=/"
+
+
+def test_safe_next_allowlist():
+    assert server.safe_next("/") == "/"
+    assert server.safe_next("/viewer?x=1") == "/viewer?x=1"
+    assert server.safe_next(None) == "/"
+    assert server.safe_next("") == "/"
+    for bad in ("//evil.com", "http://evil.com", "https://evil.com", "/\\evil.com",
+                "\\\\evil.com", "/\tevil", "/x\r\nSet-Cookie: a=b", "evil"):
+        assert server.safe_next(bad) == "/", bad
+
+
+def test_login_returns_safe_redirect(ctx):
+    ctx.db.set_setting("unattended", True)
+    client = TestClient(server.create_public_app(ctx), base_url=f"http://localhost:{PUBLIC}")
+    body = {"username": "alice", "password": "correct-horse-battery"}
+    ok = client.post("/api/login", json={**body, "next": "/viewer"}).json()
+    assert ok["redirect"] == "/viewer"
+    bad = client.post("/api/login", json={**body, "next": "//evil.com"}).json()
+    assert bad["redirect"] == "/"
+
+
+def test_login_page_redirects_when_signed_in(ctx):
+    token, _ = ctx.sessions.create("alice", approved=True)
+    client = TestClient(server.create_public_app(ctx), base_url=f"http://localhost:{PUBLIC}")
+    client.cookies.set(server.COOKIE_NAME, token)
+    resp = client.get("/login", follow_redirects=False)
+    assert resp.status_code == 303 and resp.headers["location"] == "/"
+
+
+def test_login_rejects_bad_credentials_and_audits(ctx):
+    client = TestClient(server.create_public_app(ctx), base_url=f"http://localhost:{PUBLIC}")
+    resp = client.post("/api/login", json={"username": "alice", "password": "nope-nope-nope"})
+    assert resp.status_code == 401
+    events = [r["event"] for r in ctx.db.query("SELECT event FROM audit_log")]
+    assert "login_failed" in events
 
 
 def test_logout_clears_cookie(ctx, public):

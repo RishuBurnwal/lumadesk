@@ -2,6 +2,8 @@ const form = document.getElementById("login-form");
 const errorBox = document.getElementById("error");
 const button = form.querySelector("button");
 
+const nextPath = new URLSearchParams(window.location.search).get("next") || "/";
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   errorBox.textContent = "";
@@ -13,10 +15,12 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         username: document.getElementById("username").value,
         password: document.getElementById("password").value,
+        next: nextPath,
       }),
     });
     if (res.ok) {
-      window.location.href = "/";
+      const data = await res.json();
+      window.location.href = data.redirect || "/";
       return;
     }
     const data = await res.json().catch(() => ({}));

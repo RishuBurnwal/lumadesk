@@ -1,0 +1,33 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 20 items
+
+tests\test_server.py ....................                                [100%]
+
+============================== warnings summary ===============================
+tests\test_server.py:8
+  C:\Users\rishu\Desktop\Remote control\tests\test_server.py:8: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 20 passed, 1 warning in 3.52s ========================
+===RUFF=== 
+All checks passed!
+===LIVE-HTTP-PROOF=== 
+[lumadesk] created first admin 'alice' from environment variables
+GET /login            -> 200 form
+GET / (anonymous)     -> 303 /login?next=/
+POST /api/login (bad) -> 401
+POST /api/login (ok)  -> 200 /viewer
+  Set-Cookie flags    -> ['HttpOnly', 'SameSite=strict', 'Path=/']
+GET / (signed in)     -> 200
+  viewer html         -> True
+GET /login (signed in)-> 303 /
+POST /api/logout      -> 200
+GET / (after logout)  -> 303 /login?next=/
+POST login next=//evil-> 200 redirect: /
+sessions rows left    -> 1
+audit events          -> ['admin_created', 'login_failed', 'login_ok', 'logout']

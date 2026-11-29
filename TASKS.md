@@ -43,7 +43,7 @@ PHASE B — CORE
         every route except login/static/healthz rejects unauthenticated requests; (b) /admin on the
         public port = 404; (c) admin with wrong Host = 403; (d) WebSocket without cookie and with
         wrong Origin are refused; (e) Secure flag absent on http, present on forwarded https.
-[ ] T13 Login/logout end-to-end with the public login page. ACCEPT: manual proof from a second
+[x] T13 Login/logout end-to-end with the public login page. ACCEPT: manual proof from a second
         browser/device on the LAN URL (MANUAL-PENDING if not possible).
 [ ] T14 Idle timeout end-to-end: set timeout=1 min in settings, stay idle, see warning at T-60s,
         see forced logout; change timeout live and see it apply. ACCEPT: evidence with timestamps.
