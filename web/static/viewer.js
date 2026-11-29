@@ -123,3 +123,83 @@ socket.addEventListener("close", (event) => {
 });
 
 socket.addEventListener("error", () => setState("connection error"));
+
+/* --- input (D15/D16) ----------------------------------------------------
+   Normalised 0..1 coordinates; printable characters go as event.key,
+   everything else through the server-side KeyboardEvent.code whitelist. */
+function sendInput(payload) {
+  if (socket.readyState !== WebSocket.OPEN) return;
+  socket.send(JSON.stringify(payload));
+}
+
+function normalise(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+  const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+  return { x, y };
+}
+
+let lastMove = 0;
+canvas.addEventListener("pointermove", (event) => {
+  const now = performance.now();
+  if (now - lastMove < 33) return; // ~30 moves/s is plenty
+  lastMove = now;
+  sendInput({ type: "mouse", action: "move", ...normalise(event) });
+});
+
+canvas.addEventListener("pointerdown", (event) => {
+  const button = ["left", "middle", "right"][event.button] || "left";
+  sendInput({ type: "mouse", action: "down", button, ...normalise(event) });
+  canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener("pointerup", (event) => {
+  const button = ["left", "middle", "right"][event.button] || "left";
+  sendInput({ type: "mouse", action: "up", button, ...normalise(event) });
+});
+
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+
+canvas.addEventListener("wheel", (event) => {
+  event.preventDefault();
+  sendInput({ type: "wheel", dx: -Math.round(event.deltaX), dy: -Math.round(event.deltaY) });
+}, { passive: false });
+
+const SENT_CODES = new Set([
+  "Escape", "Tab", "Enter", "Backspace", "Delete", "Insert", "Home", "End",
+  "PageUp", "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
+  "Space", "CapsLock", "PrintScreen", "ShiftLeft", "ShiftRight", "ControlLeft",
+  "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight",
+  "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+]);
+
+window.addEventListener("keydown", (event) => {
+  if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
+    sendInput({ type: "key", key: event.key, action: "press" });
+    event.preventDefault();
+    return;
+  }
+  if (SENT_CODES.has(event.code)) {
+    sendInput({ type: "key", code: event.code, action: "down" });
+    event.preventDefault();
+  }
+});
+
+window.addEventListener("keyup", (event) => {
+  if (SENT_CODES.has(event.code)) {
+    sendInput({ type: "key", code: event.code, action: "up" });
+    event.preventDefault();
+  }
+});
+
+for (const button of document.querySelectorAll(".toolbar-keys button")) {
+  button.addEventListener("click", () => {
+    const combo = button.dataset.combo;
+    if (combo) {
+      sendInput({ type: "combo", codes: combo.split(",") });
+    } else {
+      sendInput({ type: "key", code: button.dataset.key, action: "press" });
+    }
+    canvas.focus();
+  });
+}

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import uvicorn
-from lumadesk import __version__, banner, capture, netinfo, server, tunnels
+from lumadesk import __version__, banner, capture, input_ctl, netinfo, server, tunnels
 from lumadesk.auth import LoginThrottle, ensure_first_admin
 from lumadesk.config import default_data_dir
 from lumadesk.db import open_db
@@ -91,6 +91,7 @@ async def run(args: argparse.Namespace) -> int:
             admin_port=admin_port,
             hub=server.SessionHub(),
             engine=engine,
+            input_ctl=input_ctl.InputController() if platform.capture else None,
         )
         pub_app = server.create_public_app(ctx)
         adm_app = server.create_admin_app(ctx)

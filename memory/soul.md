@@ -4,10 +4,11 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T18 — live viewer (2026-11-29). 4 streaming tests + real Chromium screenshot at 6-8 fps, q60.
+T19 — mouse/keyboard/scroll input (2026-11-29). 32 input tests + real Chromium proof: 4 probe
+corners clicked within 2 px and "hello lumadesk 123" typed into the probe window.
 
 ## Next task
-T19 — input (mouse/keyboard/scroll), server-side schema validation, view_only enforcement.
+T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disconnect, Ctrl+C.
 
 ## Proven commands / tools
 - Playwright 1.65 + bundled Chromium work in this venv: real browser screenshots for T18/T20/T23.
@@ -19,7 +20,12 @@ T19 — input (mouse/keyboard/scroll), server-side schema validation, view_only 
 - mss: use `mss.MSS()`; one instance created inside the capture thread.
 - pywinpty: `PTY(cols, rows)` then `spawn(appname, cmdline_str)`; `read(blocking=False)` returns str.
 - uvicorn: two servers in one loop need `capture_signals()` overridden (nullcontext) — reuse for T12.
-- Windows DPI: 125% (GetDpiForSystem=120); SetProcessDpiAwareness(2) works; cursor coords are physical.
+- Windows DPI: 125% (GetDpiForSystem=96 reported by an unaware process, physical screen 1920x1080,
+  Tk screen 1536x864). SetProcessDpiAwareness(2) makes pynput coords physical; Tk probes report
+  logical, so compare with a 1.25 factor.
+- pynput: Button is a module attribute (`pynput.mouse.Button`), NOT `Controller.Button`.
+- Input injection: warp and press must happen in one call (down/up messages carry x,y) because a
+  separate move then click races and lands on the old cursor position.
 
 ## Open problems
 - P9: cloudflared not installed (SKIP); ngrok agent not running (binary present). T08 real check = MANUAL-PENDING.

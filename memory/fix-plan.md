@@ -181,3 +181,22 @@
   - CSP blocks Playwright wait_for_function (eval); polls text instead. State label "streaming" is set
     on the first drawn frame.
 - (e) Real Chromium proof: memory/evidence/T18-viewer.png (1280x720, q60, 6-8 fps, cursor overlay).
+
+## T19
+- (a) Approach: input_ctl.py owns a strict schema (normalised 0..1 coords, button names, wheel
+      bounds, printable single chars, KeyboardEvent.code whitelist, combos of <=4 keys) and a thin
+      pynput injector; server rejects with {"type":"rejected","reason":...} before any injection;
+      viewer.js maps pointer/key events and throttles moves to 30 Hz.
+- (b) Alternative: send raw pixel coords — rejected: the viewer may show a scaled frame, so the
+      server maps normalised coords onto the frame's monitor rect (D14).
+- (c) New: lumadesk/input_ctl.py, tests/test_input.py; viewer toolbar + key handling.
+- (d) Bugs found by the live proof (unit tests were green):
+  - `Controller.Button` does not exist on real pynput; clicks were rejected with inject_failed.
+    Fixed by falling back to the module-level `pynput.mouse.Button`; regression test added.
+  - Move followed by a separate down/up raced: the click fired at the previous cursor position.
+    Down/up messages now carry x,y and the injector warps + presses in one action.
+  - Probe window coords are logical (Tk) while injection is physical (DPI-aware process):
+    compare targets with the 1.25 scale on this 125% display.
+- (e) Live proof memory/evidence/T19.txt + T19-input.png: four probe corners hit within 2 px and
+      "hello lumadesk 123" arrived exactly; view_only and non-controller sessions are covered by
+      tests; Ctrl+Alt+Del is impossible (not synthesizable, not whitelisted).

@@ -58,7 +58,7 @@ PHASE C — REMOTE CONTROL
         prints the clear message and the app still starts.
 [x] T18 Viewer page: canvas rendering, cursor overlay, fps/quality display, "Still there?" modal.
         ACCEPT: screenshot of a real remote view.
-[ ] T19 Input (D15,D16): schema-validated messages, coordinate mapping, mouse, keys, scroll,
+[x] T19 Input (D15,D16): schema-validated messages, coordinate mapping, mouse, keys, scroll,
         toolbar, view_only enforced server-side. ACCEPT: automated schema/view-only tests; manual
         proof: click 4 screen corners accurately and type text into Notepad/editor remotely.
 [ ] T20 Consent + indicator + kill switch (D10). ACCEPT: manual proof: approve, deny, 60 s timeout

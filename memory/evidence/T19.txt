@@ -1,0 +1,36 @@
+=== PYTEST tests (all) (exit 0) ===
+........................................................................ [ 46%]
+........................................................................ [ 92%]
+...........                                                              [100%]
+============================== warnings summary ===============================
+tests\test_admin.py:7
+  C:\Users\rishu\Desktop\Remote control\tests\test_admin.py:7: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=== RUFF (exit 0) ===
+All checks passed!
+=== REAL-BROWSER INPUT PROOF (exit 0) ===
+[lumadesk] created first admin 'alice' from environment variables
+probe window rect (Tk/logical px): [128, 151, 600, 400] | Tk screen: [1536, 864]
+stream stats: · 1280x720 · q60 · 7.4 fps · 49.9 KB | canvas box: {'x': 43, 'y': 110, 'width': 1280, 'height': 720}
+physical/Tk scale: 1.25
+clicked TL: Tk (140,163) -> physical (175,204)
+clicked TR: Tk (716,163) -> physical (895,204)
+clicked BL: Tk (140,539) -> physical (175,674)
+clicked BR: Tk (716,539) -> physical (895,674)
+page keydown count: 18
+recorded clicks: [{'kind': 'click', 'x_root': 140, 'y_root': 163, 'x': 12, 'y': 12}, {'kind': 'click', 'x_root': 716, 'y_root': 163, 'x': 588, 'y': 12}, {'kind': 'click', 'x_root': 140, 'y_root': 539, 'x': 12, 'y': 388}, {'kind': 'click', 'x_root': 716, 'y_root': 539, 'x': 588, 'y': 388}, {'kind': 'click', 'x_root': 428, 'y_root': 351, 'x': 300, 'y': 200}]
+recorded typed text: 'hello lumadesk 123'
+RESULT: PASS
+
+=== NOTES ===
+- Display is 1920x1080 physical at 125% scaling; Tk reports logical 1536x864, so a
+  probe click target needed x1.25 to compare against injected physical pixels.
+- Fixed during proof: pynput Button is a module attribute (pynput.mouse.Button),
+  not Controller.Button -> clicks were rejected with inject_failed before.
+- Fixed during proof: mouse down/up messages now carry x,y and the injector warps
+  and presses in one action, removing the move-then-click race.
+- Ctrl+Alt+Del cannot be synthesised from user space and is not in the code
+  whitelist (D16); the UI does not offer it.
+- Screenshot: memory/evidence/T19-input.png (viewer with probe window typing).

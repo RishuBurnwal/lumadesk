@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.websockets import WebSocketDisconnect
 
-from . import auth
+from . import auth, input_ctl
 from .config import SETTINGS_SPEC
 from .db import Database
 from .sessions import Session, SessionManager
@@ -76,6 +76,7 @@ class AppContext:
     secure_cookie: bool = False
     hub: SessionHub | None = None  # shared with the admin app so revoke can close sockets
     engine: object | None = None  # capture.CaptureEngine when this platform can stream
+    input_ctl: object | None = None  # input_ctl.InputController
 
 
 # --- request helpers (D2, D7) ---------------------------------------------
@@ -324,6 +325,8 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 elif kind in ("activity", "still_here"):
                     ctx.sessions.touch(session.jti)
                     await websocket.send_json({"type": "pong"})
+                elif kind in ("mouse", "wheel", "key", "combo"):
+                    await _handle_input(ctx, websocket, session, message)
         except (RuntimeError, WebSocketDisconnect):
             pass
         finally:
@@ -339,6 +342,33 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                     ctx.engine.set_viewers(viewer_count)
 
     return app
+
+
+async def _handle_input(
+    ctx: AppContext, ws: WebSocket, session: Session, message: dict
+) -> None:
+    """D15/D16: only the approved controller may inject, and only view+control is on."""
+    if not session.controller or not session.approved or bool(ctx.db.get_setting("view_only")):
+        await ws.send_json({"type": "rejected", "reason": "view_only"})
+        return
+    try:
+        action = input_ctl.validate_message(message)
+    except ValueError as exc:
+        await ws.send_json({"type": "rejected", "reason": "schema", "detail": str(exc)})
+        return
+    if ctx.input_ctl is None:
+        await ws.send_json({"type": "rejected", "reason": "input_unavailable"})
+        return
+    frame = ctx.engine.latest() if ctx.engine is not None else None
+    if frame is None:
+        await ws.send_json({"type": "rejected", "reason": "no_frame"})
+        return
+    try:
+        await asyncio.to_thread(ctx.input_ctl.inject, action, frame.monitor)
+    except Exception as exc:  # noqa: BLE001 - OS refused the injection
+        await ws.send_json({"type": "rejected", "reason": "inject_failed", "detail": str(exc)})
+        return
+    ctx.sessions.touch(session.jti)
 
 
 async def _pump_frames(ctx: AppContext, ws: WebSocket) -> None:
