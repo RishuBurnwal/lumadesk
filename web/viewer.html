@@ -14,6 +14,23 @@
       <span id="stream-stats" class="muted-inline"></span>
       <span id="viewer-name" class="muted-inline"></span>
     </span>
+    <span class="toolbar-modes">
+      <label class="muted-inline">Pointer
+        <select id="pointer-mode" title="Mouse follows the pointer; trackpad moves relatively">
+          <option value="auto">auto</option>
+          <option value="mouse">mouse</option>
+          <option value="trackpad">trackpad</option>
+        </select>
+      </label>
+      <label class="muted-inline">Keys
+        <select id="keyboard-mode" title="Phone software keyboard or a physical keyboard">
+          <option value="auto">auto</option>
+          <option value="phone">phone</option>
+          <option value="physical">physical</option>
+        </select>
+      </label>
+      <button id="show-keyboard" type="button">Keyboard</button>
+    </span>
     <span class="toolbar-keys">
       <button type="button" data-combo="AltLeft,Tab" title="Alt+Tab">Alt+Tab</button>
       <button type="button" data-combo="ControlLeft,ShiftLeft,Escape" title="Task Manager">Ctrl+Shift+Esc</button>
@@ -91,6 +108,9 @@
     <p id="still-there-text" class="muted">This session will end soon because of inactivity.</p>
     <button id="still-there-ok" type="button">I'm still here</button>
   </dialog>
+  <textarea id="soft-keyboard" class="soft-keyboard" rows="1" autocomplete="off"
+    autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Remote keyboard"
+    tabindex="-1"></textarea>
   <script src="/vendor/xterm.js" defer></script>
   <script src="/static/link.js" defer></script>
   <script src="/static/transfer.js" defer></script>

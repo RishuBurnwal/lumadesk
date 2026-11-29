@@ -47,13 +47,15 @@ SPECIAL_KEYS: dict[str, str] = {
 
 @dataclass(frozen=True)
 class Action:
-    kind: str  # move | button | wheel | key | combo
+    kind: str  # move | move_rel | button | wheel | key | combo
     x: float = 0.0
     y: float = 0.0
     has_xy: bool = False
     button: str = "left"
     dx: int = 0
     dy: int = 0
+    rdx: float = 0.0
+    rdy: float = 0.0
     code: str = ""
     char: str = ""
     press: bool = True
@@ -89,6 +91,10 @@ def validate_message(message: dict[str, Any]) -> Action:
         if action == "move":
             return Action("move", _num(message.get("x"), "x", 0, 1),
                           _num(message.get("y"), "y", 0, 1), has_xy=True)
+        if action == "move_rel":
+            # Trackpad mode: a fraction of the whole screen, clamped by the client.
+            return Action("move_rel", rdx=_num(message.get("dx", 0), "dx", -1, 1),
+                          rdy=_num(message.get("dy", 0), "dy", -1, 1))
         if action in ("down", "up"):
             has_xy = "x" in message or "y" in message
             x = _num(message.get("x", 0), "x", 0, 1) if has_xy else 0.0
@@ -163,6 +169,13 @@ class InputController:
         left, top, width, height = monitor
         if action.kind == "move":
             mouse.position = (round(left + action.x * width), round(top + action.y * height))
+        elif action.kind == "move_rel":
+            current = getattr(mouse, "position", None)
+            if not current:
+                current = (left + width / 2, top + height / 2)
+            nx = min(left + width - 1, max(left, current[0] + action.rdx * width))
+            ny = min(top + height - 1, max(top, current[1] + action.rdy * height))
+            mouse.position = (round(nx), round(ny))
         elif action.kind == "button":
             if action.has_xy:
                 mouse.position = (round(left + action.x * width), round(top + action.y * height))

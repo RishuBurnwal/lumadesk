@@ -29,6 +29,8 @@ def test_valid_messages(message):
     {"type": "mouse", "action": "move", "x": -0.1, "y": 0.5},
     {"type": "mouse", "action": "move", "x": "0.5", "y": 0.5},
     {"type": "mouse", "action": "move", "x": True, "y": 0.5},
+    {"type": "mouse", "action": "move_rel", "dx": 2, "dy": 0},
+    {"type": "mouse", "action": "move_rel", "dx": 0, "dy": "1"},
     {"type": "mouse", "action": "down", "button": "side"},
     {"type": "mouse", "action": "click"},
     {"type": "wheel", "dx": 99999, "dy": 0},
@@ -97,6 +99,26 @@ def test_click_with_coordinates_warps_then_presses():
                                            "x": 0.25, "y": 0.75}), (100, 50, 1600, 900))
     assert mouse.position == (500, 725)
     assert mouse.events == [("press", "left")]
+
+
+def test_move_rel_adds_fraction_of_screen_and_clamps():
+    ctl, mouse, _ = _controller()
+    mouse.position = (500, 300)
+    monitor = (100, 50, 1600, 900)
+    ctl.inject(input_ctl.validate_message({"type": "mouse", "action": "move_rel",
+                                           "dx": 0.1, "dy": -0.1}), monitor)
+    assert mouse.position == (660, 210)
+    mouse.position = (1090, 100)
+    ctl.inject(input_ctl.validate_message({"type": "mouse", "action": "move_rel",
+                                           "dx": 0.9, "dy": -0.9}), (100, 50, 1600, 900))
+    assert mouse.position == (1699, 50)
+
+
+def test_move_rel_without_known_position_starts_at_centre():
+    ctl, mouse, _ = _controller()
+    ctl.inject(input_ctl.validate_message({"type": "mouse", "action": "move_rel",
+                                           "dx": 0.5, "dy": 0.5}), (0, 0, 1000, 1000))
+    assert mouse.position == (999, 999)
 
 
 def test_buttons_and_wheel():

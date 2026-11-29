@@ -3,6 +3,26 @@
 All notable changes to Lumadesk are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses semantic versioning.
 
+## [0.2.1] - 2026-11-29
+
+### Added
+
+- **Trackpad mode for phones**: auto-detects a real pointer. With a mouse the screen behaves
+  exactly like a mouse; without one, a one-finger drag moves the cursor relatively, a tap clicks,
+  a long press right-clicks, a two-finger drag scrolls and a two-finger tap right-clicks.
+  The mode can be forced to `mouse` or `trackpad`.
+- **Phone keyboard**: tapping the screen focuses a hidden input so the phone's software keyboard
+  opens and its keys, Backspace, Enter and arrows are sent to the host. A physical keyboard is
+  detected on desktop and used directly. `Keys` can be forced to `phone` or `physical`; a
+  `Keyboard` button opens/closes the software keyboard.
+- Both choices are remembered per browser.
+
+### Fixed
+
+- Mouse-wheel scrolling was inverted; the wheel now follows the browser's scroll direction.
+- Relative cursor movement is validated (`move_rel`, at most one screen per event) and clamped to
+  the captured monitor.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

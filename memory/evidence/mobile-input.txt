@@ -1,0 +1,20 @@
+  Admin (local only): http://127.0.0.1:8892
+
+  Firewall self-check: PASS (host can reach its own /healthz)
+  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (menu option 4) for internet access.
+
+  Press Ctrl+C to stop and return to the menu.
+[PASS] auto picks trackpad on touch
+[PASS] auto picks the phone keyboard
+[PASS] one-finger drag sends relative moves {'type': 'mouse', 'action': 'move_rel', 'dx': 0.08686327077747989, 'dy': 0.024657534246575342}
+[PASS] tap clicks at the cursor {'type': 'mouse', 'action': 'up', 'button': 'left'}
+[PASS] tap opens the software keyboard focus=soft-keyboard
+[PASS] two-finger drag scrolls {'type': 'wheel', 'dx': 0, 'dy': -56}
+[PASS] two-finger tap right-clicks {'type': 'mouse', 'action': 'up', 'button': 'right'}
+[PASS] software keyboard sends characters {'type': 'key', 'key': 'i', 'action': 'press'}
+[PASS] textarea stays empty
+[PASS] backspace reaches the host {'type': 'key', 'code': 'Backspace', 'action': 'press'}
+[PASS] override to mouse hides the trackpad path
+[PASS] desktop auto keeps mouse mode
+[PASS] desktop drag/click stays absolute {'type': 'mouse', 'action': 'up', 'button': 'left', 'x': 0.2631578947368421, 'y': 0.23953216374269007}
+RESULT: PASS

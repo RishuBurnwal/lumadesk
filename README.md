@@ -23,6 +23,7 @@ anybody else's server.
 | Chat | Text both ways; each viewer has a host-visible display name (default `client`) |
 | Audio | Full-duplex WebRTC audio, one peer connection per viewer |
 | Multi-viewer | Up to `max_viewers` named clients at once, each with its own peer |
+| Phone / trackpad | Auto mouse vs trackpad, tap = click, two-finger scroll, phone keyboard |
 | Special keys | Alt+Tab, Ctrl+Shift+Esc, Win, Esc, Tab, Enter, arrows, Delete, Ctrl+C/V/Z/A, F11 |
 | Terminal | Whitelisted shells (PowerShell/CMD/bash/sh) on the host, gated per user |
 | Clipboard | Text relay with optional auto-sync (needs https or localhost) |
@@ -79,6 +80,18 @@ Admin (local only): http://127.0.0.1:8766
 - **Admin** is a *separate* listener bound to `127.0.0.1`. It is never reachable from the LAN, so
   approve sessions and change settings from the host machine.
 - If the network line is missing, the machine has no LAN interface or the firewall blocked it.
+
+### Phone and trackpad input
+
+The viewer chooses the right behaviour by itself and remembers your override in the browser:
+
+- **Pointer** — `auto` uses exact mouse positions when a mouse/trackpad is present. Without one
+  the screen becomes a trackpad: drag with one finger to move the cursor, tap to click, long-press
+  (or two-finger tap) to right-click, two-finger drag to scroll. Force `mouse` or `trackpad` from
+  the toolbar.
+- **Keys** — `auto` opens the phone's software keyboard on a touch device and uses the physical
+  keyboard on a desktop. Tapping the screen raises the phone keyboard; the `Keyboard` button
+  opens/closes it. Force `phone` or `physical` from the toolbar.
 
 ### Tunnels
 

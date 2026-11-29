@@ -379,6 +379,15 @@ connect();
 function sendInput(payload) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
   window.__inputSent = (window.__inputSent || 0) + 1;
+  if (payload.type === "mouse") window.__lastInput = payload;
+  if (payload.type === "wheel") {
+    window.__wheelSent = (window.__wheelSent || 0) + 1;
+    window.__lastWheel = payload;
+  }
+  if (payload.type === "key") {
+    window.__keysSent = (window.__keysSent || 0) + 1;
+    window.__lastKey = payload;
+  }
   socket.send(JSON.stringify(payload));
 }
 
@@ -389,31 +398,275 @@ function normalise(event) {
   return { x, y };
 }
 
+/* --- pointer + keyboard modes -------------------------------------------
+   Auto (default): a real pointer means absolute mouse behaviour, touch only
+   means trackpad (relative move, tap = click). A phone gets the software
+   keyboard; a desktop uses the physical one. Both can be overridden. */
+const pointerSelect = document.getElementById("pointer-mode");
+const keyboardSelect = document.getElementById("keyboard-mode");
+const keyboardButton = document.getElementById("show-keyboard");
+const softKeyboard = document.getElementById("soft-keyboard");
+const finePointer = window.matchMedia("(any-pointer: fine)");
+const coarsePointer = window.matchMedia("(pointer: coarse)");
+
+function storedPref(key, fallback) {
+  try { return localStorage.getItem(key) || fallback; } catch (err) { return fallback; }
+}
+function storePref(key, value) {
+  try { localStorage.setItem(key, value); } catch (err) { /* private mode */ }
+}
+
+let pointerPref = storedPref("lumadesk.pointer", "auto");
+let keyboardPref = storedPref("lumadesk.keyboard", "auto");
+
+function pointerMode() {
+  if (pointerPref === "mouse" || pointerPref === "trackpad") return pointerPref;
+  return finePointer.matches ? "mouse" : "trackpad";
+}
+function keyboardMode() {
+  if (keyboardPref === "phone" || keyboardPref === "physical") return keyboardPref;
+  return coarsePointer.matches || navigator.maxTouchPoints > 0 ? "phone" : "physical";
+}
+function syncModeUi() {
+  pointerSelect.value = pointerPref;
+  keyboardSelect.value = keyboardPref;
+  keyboardButton.hidden = keyboardMode() !== "phone";
+  keyboardButton.textContent = document.activeElement === softKeyboard ? "Hide keys" : "Keyboard";
+}
+function focusSoftKeyboard() {
+  if (keyboardMode() !== "phone") return;
+  softKeyboard.focus({ preventScroll: true });
+  syncModeUi();
+}
+
 let lastMove = 0;
+let pendingRel = { x: 0, y: 0 };
+let relTimer = 0;
+function sendMoveRel(dx, dy) {
+  pendingRel.x += dx;
+  pendingRel.y += dy;
+  if (relTimer) return;
+  relTimer = setTimeout(() => {
+    relTimer = 0;
+    const p = pendingRel;
+    pendingRel = { x: 0, y: 0 };
+    const clamp = (v) => Math.max(-1, Math.min(1, v));
+    if (p.x || p.y) {
+      sendInput({ type: "mouse", action: "move_rel", dx: clamp(p.x), dy: clamp(p.y) });
+    }
+  }, 16);
+}
+
+let pendingWheel = { dx: 0, dy: 0 };
+let wheelTimer = 0;
+function sendWheel(dx, dy) {
+  pendingWheel.dx += dx;
+  pendingWheel.dy += dy;
+  if (wheelTimer) return;
+  wheelTimer = setTimeout(() => {
+    wheelTimer = 0;
+    const p = pendingWheel;
+    pendingWheel = { dx: 0, dy: 0 };
+    const clamp = (v) => Math.max(-2000, Math.min(2000, Math.round(v)));
+    if (p.dx || p.dy) sendInput({ type: "wheel", dx: clamp(p.dx), dy: clamp(p.dy) });
+  }, 40);
+}
+
+function clickButton(button) {
+  sendInput({ type: "mouse", action: "down", button });
+  sendInput({ type: "mouse", action: "up", button });
+}
+
+const pointers = new Map();
+let pad = null;
+
+function pointerCentre() {
+  let x = 0;
+  let y = 0;
+  for (const p of pointers.values()) { x += p.x; y += p.y; }
+  return { x: x / pointers.size, y: y / pointers.size };
+}
+
+function padDown(event) {
+  event.preventDefault();
+  canvas.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (pointers.size === 1) {
+    pad = {
+      lastX: event.clientX, lastY: event.clientY,
+      startX: event.clientX, startY: event.clientY,
+      start: performance.now(), dragged: false, longFired: false,
+      twoFinger: false, scrolled: false,
+      longTimer: setTimeout(() => {
+        if (pad && !pad.dragged && pointers.size === 1) {
+          pad.longFired = true;
+          clickButton("right");
+        }
+      }, 550),
+    };
+  } else if (pointers.size === 2 && pad) {
+    clearTimeout(pad.longTimer);
+    pad.twoFinger = true;
+    const centre = pointerCentre();
+    pad.lastScrollX = centre.x;
+    pad.lastScrollY = centre.y;
+  }
+}
+
+function padMove(event) {
+  const tracked = pointers.get(event.pointerId);
+  if (!tracked) return;
+  tracked.x = event.clientX;
+  tracked.y = event.clientY;
+  if (!pad) return;
+  event.preventDefault();
+  if (pointers.size >= 2) {
+    const centre = pointerCentre();
+    const dx = centre.x - pad.lastScrollX;
+    const dy = centre.y - pad.lastScrollY;
+    pad.lastScrollX = centre.x;
+    pad.lastScrollY = centre.y;
+    if (Math.abs(dx) + Math.abs(dy) > 1) {
+      pad.scrolled = true;
+      // Fingers follow the content, so dragging down scrolls up (wire sign flips).
+      sendWheel(-dx * 2, -dy * 2);
+    }
+    return;
+  }
+  const dx = event.clientX - pad.lastX;
+  const dy = event.clientY - pad.lastY;
+  const distance = Math.hypot(event.clientX - pad.startX, event.clientY - pad.startY);
+  if (!pad.dragged && distance > 8) {
+    pad.dragged = true;
+    clearTimeout(pad.longTimer);
+  }
+  if (!pad.dragged) return;
+  pad.lastX = event.clientX;
+  pad.lastY = event.clientY;
+  const rect = canvas.getBoundingClientRect();
+  sendMoveRel((dx / rect.width) * 1.8, (dy / rect.height) * 1.8);
+}
+
+function padUp(event) {
+  if (!pointers.has(event.pointerId)) return;
+  pointers.delete(event.pointerId);
+  if (pointers.size === 0 && pad) {
+    clearTimeout(pad.longTimer);
+    const duration = performance.now() - pad.start;
+    if (pad.twoFinger) {
+      if (!pad.scrolled && duration < 400) clickButton("right");
+    } else if (!pad.dragged && !pad.longFired && duration < 450) {
+      clickButton("left");
+      focusSoftKeyboard();
+    }
+    pad = null;
+  } else if (pointers.size === 1 && pad) {
+    clearTimeout(pad.longTimer);
+    const only = pointers.values().next().value;
+    pad.lastX = only.x;
+    pad.lastY = only.y;
+    pad.dragged = true;  // keep twoFinger so a two-finger tap still right-clicks
+  }
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (pointerMode() === "trackpad") {
+    padDown(event);
+    return;
+  }
+  if (event.button > 2) return;
+  const button = ["left", "middle", "right"][event.button] || "left";
+  sendInput({ type: "mouse", action: "down", button, ...normalise(event) });
+  canvas.setPointerCapture(event.pointerId);
+});
+
 canvas.addEventListener("pointermove", (event) => {
+  if (pointerMode() === "trackpad") {
+    padMove(event);
+    return;
+  }
   const now = performance.now();
   if (now - lastMove < 33) return; // ~30 moves/s is plenty
   lastMove = now;
   sendInput({ type: "mouse", action: "move", ...normalise(event) });
 });
 
-canvas.addEventListener("pointerdown", (event) => {
-  const button = ["left", "middle", "right"][event.button] || "left";
-  sendInput({ type: "mouse", action: "down", button, ...normalise(event) });
-  canvas.setPointerCapture(event.pointerId);
-});
-
 canvas.addEventListener("pointerup", (event) => {
+  if (pointerMode() === "trackpad") {
+    padUp(event);
+    return;
+  }
   const button = ["left", "middle", "right"][event.button] || "left";
   sendInput({ type: "mouse", action: "up", button, ...normalise(event) });
+  if (event.pointerType === "touch") focusSoftKeyboard();
+});
+
+canvas.addEventListener("pointercancel", (event) => {
+  if (pointerMode() === "trackpad") padUp(event);
 });
 
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
 canvas.addEventListener("wheel", (event) => {
   event.preventDefault();
-  sendInput({ type: "wheel", dx: -Math.round(event.deltaX), dy: -Math.round(event.deltaY) });
+  sendWheel(event.deltaX, event.deltaY);
 }, { passive: false });
+
+/* --- software keyboard ---------------------------------------------------- */
+const SOFT_KEYS = new Set(["Backspace", "Enter", "Tab", "Escape", "Delete", "Home", "End",
+  "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+
+softKeyboard.addEventListener("keydown", (event) => {
+  if (SOFT_KEYS.has(event.code) || event.key === "Enter") {
+    sendInput({ type: "key", code: event.code === "Enter" || event.key === "Enter"
+      ? "Enter" : event.code, action: "press" });
+    event.preventDefault();
+  }
+});
+
+softKeyboard.addEventListener("beforeinput", (event) => {
+  if (event.inputType && event.inputType.startsWith("delete")) {
+    sendInput({ type: "key", code: "Backspace", action: "press" });
+    event.preventDefault();
+  }
+});
+
+softKeyboard.addEventListener("input", (event) => {
+  if (event.isComposing) return;  // wait for the IME to commit, then send the text
+  const text = softKeyboard.value;
+  softKeyboard.value = "";
+  for (const ch of text) {
+    if (ch === "\n" || ch === "\r") {
+      sendInput({ type: "key", code: "Enter", action: "press" });
+    } else if (ch.length === 1) {
+      sendInput({ type: "key", key: ch, action: "press" });
+    }
+  }
+});
+
+softKeyboard.addEventListener("focus", syncModeUi);
+softKeyboard.addEventListener("blur", syncModeUi);
+keyboardButton.addEventListener("click", () => {
+  if (document.activeElement === softKeyboard) softKeyboard.blur();
+  else focusSoftKeyboard();
+  syncModeUi();
+});
+pointerSelect.addEventListener("change", () => {
+  pointerPref = pointerSelect.value;
+  storePref("lumadesk.pointer", pointerPref);
+  pointers.clear();
+  pad = null;
+  syncModeUi();
+});
+keyboardSelect.addEventListener("change", () => {
+  keyboardPref = keyboardSelect.value;
+  storePref("lumadesk.keyboard", keyboardPref);
+  if (keyboardMode() !== "phone") softKeyboard.blur();
+  syncModeUi();
+});
+if (finePointer.addEventListener) finePointer.addEventListener("change", syncModeUi);
+if (coarsePointer.addEventListener) coarsePointer.addEventListener("change", syncModeUi);
+syncModeUi();
 
 const SENT_CODES = new Set([
   "Escape", "Tab", "Enter", "Backspace", "Delete", "Insert", "Home", "End",

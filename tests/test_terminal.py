@@ -58,8 +58,11 @@ def test_close_kills_the_process_tree():
     session = terminal.TerminalSession("powershell", on_output=lambda data: None)
     session.start()
     try:
-        session.write(b"Start-Process cmd.exe -ArgumentList '/c','timeout','60'\r\n")
-        time.sleep(2.0)
+        # ping keeps running without console input (timeout exits at once when redirected).
+        session.write(b"Start-Process cmd.exe -ArgumentList '/c','ping -n 60 127.0.0.1 >nul'\r\n")
+        deadline = time.time() + 15
+        while time.time() < deadline and not session._children():
+            time.sleep(0.25)
         killed = session.close()
     finally:
         session.close()
