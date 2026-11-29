@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumadesk - viewer</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/vendor/xterm.css">
+</head>
+<body data-role="viewer">
+  <header class="toolbar">
+    <span class="status">
+      <span id="conn-state">connecting...</span>
+      <span id="stream-stats" class="muted-inline"></span>
+      <span id="viewer-name" class="muted-inline"></span>
+    </span>
+    <span class="toolbar-modes">
+      <label class="muted-inline">Pointer
+        <select id="pointer-mode" title="Mouse follows the pointer; trackpad moves relatively">
+          <option value="auto">auto</option>
+          <option value="mouse">mouse</option>
+          <option value="trackpad">trackpad</option>
+        </select>
+      </label>
+      <label class="muted-inline">Keys
+        <select id="keyboard-mode" title="Phone software keyboard or a physical keyboard">
+          <option value="auto">auto</option>
+          <option value="phone">phone</option>
+          <option value="physical">physical</option>
+        </select>
+      </label>
+      <button id="show-keyboard" type="button">Keyboard</button>
+    </span>
+    <span class="toolbar-keys">
+      <button type="button" data-combo="AltLeft,Tab" title="Alt+Tab">Alt+Tab</button>
+      <button type="button" data-combo="ControlLeft,ShiftLeft,Escape" title="Task Manager">Ctrl+Shift+Esc</button>
+      <button type="button" data-key="MetaLeft" title="Windows key">Win</button>
+      <button type="button" data-key="Escape" title="Escape">Esc</button>
+      <button type="button" data-key="Tab" title="Tab">Tab</button>
+      <button type="button" data-key="Enter" title="Enter">Enter</button>
+      <button type="button" data-key="ArrowUp" title="Arrow up">Up</button>
+      <button type="button" data-key="ArrowDown" title="Arrow down">Down</button>
+      <button type="button" data-key="ArrowLeft" title="Arrow left">Left</button>
+      <button type="button" data-key="ArrowRight" title="Arrow right">Right</button>
+      <button type="button" data-key="Delete" title="Delete">Del</button>
+      <button type="button" data-combo="ControlLeft,c" title="Ctrl+C">Ctrl+C</button>
+      <button type="button" data-combo="ControlLeft,v" title="Ctrl+V">Ctrl+V</button>
+      <button type="button" data-combo="ControlLeft,z" title="Ctrl+Z">Ctrl+Z</button>
+      <button type="button" data-combo="ControlLeft,a" title="Ctrl+A">Ctrl+A</button>
+      <button type="button" data-key="F11" title="Full screen on the host">F11</button>
+    </span>
+    <button id="logout" type="button">Sign out</button>
+  </header>
+  <main id="stage">
+    <div id="waiting" class="waiting-card" hidden>
+      <h2>Waiting for the host to approve</h2>
+      <p class="muted-inline">The host console must approve this session before the screen appears.
+        This page updates by itself.</p>
+      <p id="waiting-detail" class="muted-inline"></p>
+    </div>
+    <canvas id="screen" width="1280" height="720"></canvas>
+    <aside class="chat-panel">
+      <h2>Chat</h2>
+      <div id="chat-log" class="chat-log" aria-live="polite"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-text" placeholder="Message the host..." autocomplete="off" maxlength="2000">
+        <button id="chat-send" type="submit">Send</button>
+      </form>
+      <div class="audio-row">
+        <button id="audio-toggle" type="button">Enable audio</button>
+        <button id="audio-mute" type="button" disabled>Mute mic</button>
+      </div>
+      <span id="audio-status" class="muted-inline">audio: off</span>
+      <audio id="remote-audio" autoplay></audio>
+      <div class="clip-section">
+        <h2>Clipboard</h2>
+        <span id="clipboard-note" class="muted-inline"></span>
+        <textarea id="clipboard-box" rows="2" placeholder="Text received from the host..."></textarea>
+        <div class="row">
+          <button id="clipboard-send" type="button">Share my clipboard</button>
+          <button id="clipboard-copy" type="button">Copy received</button>
+          <label class="inline"><input id="clipboard-auto" type="checkbox"> auto-sync</label>
+        </div>
+      </div>
+      <div class="clip-section">
+        <h2>Files</h2>
+        <div class="row">
+          <input id="file-input" type="file">
+          <button id="file-send" type="button">Send to host</button>
+        </div>
+        <div id="file-list" class="file-list"></div>
+      </div>
+      <div class="term-section">
+        <button id="terminal-toggle" type="button" hidden>Open terminal</button>
+        <div class="term-panel" id="terminal-panel" hidden>
+          <div class="term-toolbar">
+            <select id="terminal-shell" aria-label="shell"></select>
+            <button id="terminal-close" type="button">Close</button>
+          </div>
+          <div id="terminal" class="term-host"></div>
+          <p class="muted-inline">Runs on the host machine with the host's permissions.</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+  <dialog id="still-there">
+    <h2>Still there?</h2>
+    <p id="still-there-text" class="muted">This session will end soon because of inactivity.</p>
+    <button id="still-there-ok" type="button">I'm still here</button>
+  </dialog>
+  <textarea id="soft-keyboard" class="soft-keyboard" rows="1" autocomplete="off"
+    autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Remote keyboard"
+    tabindex="-1"></textarea>
+  <script src="/vendor/xterm.js" defer></script>
+  <script src="/static/link.js" defer></script>
+  <script src="/static/transfer.js" defer></script>
+  <script src="/static/viewer.js" defer></script>
+</body>
+</html>

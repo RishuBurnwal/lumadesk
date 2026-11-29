@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumadesk - admin</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="admin" data-role="host">
+  <header class="toolbar">
+    <strong>Lumadesk admin</strong>
+    <span class="status" id="status">ready</span>
+  </header>
+
+  <main class="admin-grid">
+    <section class="panel">
+      <h2>Remote chat <span id="link-state" class="muted-inline">connecting...</span></h2>
+      <div id="chat-log" class="chat-log" aria-live="polite"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-text" placeholder="Message the viewer..." autocomplete="off" maxlength="2000">
+        <button id="chat-send" type="submit">Send</button>
+      </form>
+      <div class="audio-row">
+        <button id="audio-toggle" type="button">Enable audio</button>
+        <button id="audio-mute" type="button" disabled>Mute mic</button>
+      </div>
+      <span id="audio-status" class="muted-inline">audio: off</span>
+      <audio id="remote-audio" autoplay></audio>
+    </section>
+
+    <section class="panel">
+      <h2>Clipboard &amp; files</h2>
+      <span id="clipboard-note" class="muted-inline"></span>
+      <textarea id="clipboard-box" rows="3" placeholder="Text received from the viewer..."></textarea>
+      <div class="row">
+        <button id="clipboard-send" type="button">Share my clipboard</button>
+        <button id="clipboard-copy" type="button">Copy received</button>
+        <label class="inline"><input id="clipboard-auto" type="checkbox"> auto-sync</label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <input id="file-input" type="file">
+        <button id="file-send" type="button">Send to viewer</button>
+      </div>
+      <div id="file-list" class="file-list"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Settings</h2>
+      <form id="settings-form">
+        <div id="settings-fields"></div>
+        <button type="submit">Save settings</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <h2>Users</h2>
+      <form id="user-form">
+        <label for="new-username">Username</label>
+        <input id="new-username" autocomplete="off" required>
+        <label for="new-password">Password</label>
+        <input id="new-password" type="password" autocomplete="new-password" required>
+        <label class="inline"><input id="new-can-control" type="checkbox" checked> can control</label>
+        <label class="inline"><input id="new-can-shell" type="checkbox"> can use terminal</label>
+        <button type="submit">Add user</button>
+      </form>
+      <table class="table" id="users-table">
+        <thead><tr><th>User</th><th>Control</th><th>Terminal</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="panel wide">
+      <h2>Sessions <span id="pending-count" class="pending-badge" hidden></span>
+        <button id="disconnect-all" type="button" class="danger">Disconnect all</button></h2>
+      <table class="table" id="sessions-table">
+        <thead><tr><th>Name</th><th>User</th><th>IP</th><th>Approved</th><th>Idle left</th><th>Expires</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="panel wide">
+      <h2>
+        Audit log
+        <a class="button" href="/api/audit/export.csv" download>Export CSV</a>
+      </h2>
+      <form id="audit-filter" class="row">
+        <input id="audit-event" placeholder="filter by event (optional)" autocomplete="off">
+        <button type="submit">Refresh</button>
+      </form>
+      <table class="table" id="audit-table">
+        <thead><tr><th>When</th><th>Event</th><th>Actor</th><th>Detail</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+  <script src="/static/link.js" defer></script>
+  <script src="/static/transfer.js" defer></script>
+  <script src="/static/admin.js" defer></script>
+</body>
+</html>
