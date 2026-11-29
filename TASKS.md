@@ -129,3 +129,24 @@ PHASE D — HARDENING AND SHIP
         was rejected, MANUAL-PENDING checklist for me, BLOCKED items, known limitations, remaining
         risks, and a simple real-life-example explanation of how login, session and idle expiry work.
         ACCEPT: memory/evidence/final-report.md.
+
+PHASE E — v0.2.0 (TREE MENU, NAMES, CLEAN PUBLISH)
+[x] T31 Tree menu + complete setup + repo update + tunnel settings: main menu groups actions into
+        sub-menus; complete setup creates the venv, installs requirements, asks which tunnel to
+        install, runs winget on consent and stores the token; updater SHA256-compares product files
+        with the GitHub archive and writes only after y/N; tunnel settings does token/install/on-off/
+        verify per provider and the start path verifies before use. ACCEPT: tests (262 total) plus
+        memory/evidence/fresh-install.txt (fresh dir, system Python) and
+        memory/evidence/update-e2e.txt (real GitHub run: 1 changed file, 44 unchanged, edit restored)
+        and memory/evidence/tunnel-settings.txt (token save/mask, on/off, verify, default choice).
+[x] T32 Client display name + multi-viewer labels: login name (default `client`, printable, capped),
+        stored in the session, shown in the admin table and live presence, carried in chat with the
+        account. ACCEPT: tests/test_display_name.py + live run with two named viewers.
+[x] T33 Special keys: Tab, Enter, arrows, Delete, Ctrl+C/V/Z/A, F11 added to Alt+Tab/Ctrl+Shift+Esc/
+        Win/Esc; combos accept single characters. ACCEPT: tests/test_input.py and live clicks with
+        no rejected messages (memory/evidence/e2e-v020.txt).
+[x] T34 Live v0.2.0 proof: two viewers (Ravi/Sita), chat both ways, host names, special keys,
+        PowerShell and CMD commands. ACCEPT: memory/evidence/e2e-v020.txt — 13/13 PASS.
+[x] T35 Clean publish: default main = product files only (47 files, no tests/memory/CI/data),
+        v0.2.0 tag, development tree on feat/initial-release. ACCEPT: origin/main tree check and
+        memory/evidence/publish-v020.txt.
