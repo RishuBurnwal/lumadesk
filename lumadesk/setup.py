@@ -111,16 +111,32 @@ def configure_ngrok_token(token: str, *, runner=subprocess.run) -> tuple[bool, s
     return True, "ngrok token saved"
 
 
+def _venv_missing_modules(python: Path) -> list[str]:
+    """Ask the venv interpreter (not the bootstrap one) which modules it can import."""
+    code = ("import importlib.util as u;"
+            f"print(','.join(n for n in {REQUIRED_MODULES!r} if u.find_spec(n) is None))")
+    try:
+        # Fixed interpreter + literal code, no shell.
+        result = subprocess.run(  # nosec B603
+            [str(python), "-c", code], capture_output=True, text=True,
+        )
+    except OSError:
+        return ["venv interpreter failed"]
+    if result.returncode != 0:
+        return ["venv interpreter failed"]
+    return [name for name in result.stdout.strip().split(",") if name]
+
+
 def verify_setup(data_dir: Path | str) -> list[tuple[str, bool, str]]:
     """(item, ok, detail) rows the menu can print after setup or before start."""
     from . import tunnel_settings
 
     rows: list[tuple[str, bool, str]] = []
-    missing = missing_modules()
+    python = venv_python()
+    missing = _venv_missing_modules(python) if python else missing_modules()
     rows.append(("python dependencies", not missing,
                  "all present" if not missing else "missing: " + ", ".join(missing)))
-    rows.append(("project venv", venv_python() is not None,
-                 str(venv_python() or "not created")))
+    rows.append(("project venv", python is not None, str(python or "not created")))
     active = tunnel_settings.active_provider(data_dir)
     active_ok, active_detail = tunnel_settings.verify(data_dir, active) if active else (False, "")
     rows.append(("tunnel", bool(active) and active_ok,

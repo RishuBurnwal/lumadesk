@@ -3,6 +3,27 @@
 All notable changes to Lumadesk are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses semantic versioning.
 
+## [0.2.0] - 2026-11-29
+
+### Added
+
+- **Tree menu**: 1 start, 2 complete setup, 3 fetch/update from the repo, 4 tunnel settings,
+  5 network/data settings, 6 version. Similar actions are grouped one level deeper.
+- **Complete setup** creates the venv, installs `requirements.txt`, asks which tunnel to install
+  (skip / ngrok / cloudflared), runs `winget` when allowed, and stores the token. A brand-new
+  checkout with no venv offers this setup before importing any third-party module.
+- **Repo update**: SHA256-compares every product file with the live GitHub archive, lists new and
+  changed files, asks `y/N`, and writes only after confirmation. Tests, memory and data directories
+  are never touched.
+- **Tunnel settings**: per-provider screen for set/update token, install, on/off and verify, a
+  default tunnel choice, and a start-time resolver that uses the single installed tunnel or asks
+  when several are available. Verification runs before every start.
+- **Client display name**: optional name on the login page (default `client`), shown in the host
+  session table and live presence; chat carries both the name and the account.
+- **Special keys**: Tab, Enter, arrows, Delete, Ctrl+C/V/Z/A and F11 buttons next to the existing
+  Alt+Tab, Ctrl+Shift+Esc, Win and Esc; key combos may include single characters.
+- Multiple named viewers are supported up to `max_viewers`, each with its own WebRTC peer.
+
 ## [0.1.0] - 2026-11-29
 
 First release: lightweight, self-hosted, browser-based remote support.

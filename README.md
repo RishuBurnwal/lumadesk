@@ -6,7 +6,12 @@ approves, you see the screen, control the mouse and keyboard, talk over audio, c
 terminal, share the clipboard and send files. One Python process, one browser tab, no accounts on
 anybody else's server.
 
-![The host console](memory/evidence/host-console.png)
+![The host console](docs/images/host-console.png)
+
+<p>
+  <img src="docs/images/viewer.png" alt="The viewer page" width="49%">
+  <img src="docs/images/input.png" alt="Remote input in action" width="49%">
+</p>
 
 ## What it does
 
@@ -15,34 +20,48 @@ anybody else's server.
 | Live screen view | JPEG frames over WebSocket, cursor overlay, fps/quality readout |
 | Mouse + keyboard control | Server-side input validation, view-only mode, coordinate mapping |
 | Consent | A new session waits until the host approves it; revoke at any time |
-| Chat | Text both ways, stored only in the page |
+| Chat | Text both ways; each viewer has a host-visible display name (default `client`) |
 | Audio | Full-duplex WebRTC audio, one peer connection per viewer |
+| Multi-viewer | Up to `max_viewers` named clients at once, each with its own peer |
+| Special keys | Alt+Tab, Ctrl+Shift+Esc, Win, Esc, Tab, Enter, arrows, Delete, Ctrl+C/V/Z/A, F11 |
 | Terminal | Whitelisted shells (PowerShell/CMD/bash/sh) on the host, gated per user |
 | Clipboard | Text relay with optional auto-sync (needs https or localhost) |
 | Files | Upload/download up to 50 MB with SHA256 integrity, per direction |
 | Admin console | Settings, users, sessions, audit log + CSV export, runtime stats |
+| Setup + update | Complete setup installs everything; update compares SHA256 with GitHub |
 | Security | Argon2id, JWT sessions, idle + absolute expiry, CSRF/Host/Origin checks, rate limits |
 
 ## Quick start
 
 ```bash
-git clone <your-repo-url> lumadesk
+git clone https://github.com/RishuBurnwal/lumadesk
 cd lumadesk
-python -m venv .venv
-# Windows:
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-# macOS / Linux:
-.venv/bin/python -m pip install -r requirements.txt
-
 python main.py
 ```
 
-`main.py` prints a numbered menu. Choose `1` to start. If you started it with a Python that lacks
-the dependencies, it re-executes itself with the project venv automatically.
+On a fresh checkout `main.py` notices that the dependencies and the project venv are missing and
+offers **Complete setup**: it creates `.venv`, installs `requirements.txt`, asks whether to install
+a tunnel (skip / ngrok / cloudflared), stores the token, verifies everything, and relaunches the
+menu. You can also run the complete setup later from option `2`.
 
-The first run asks for an admin username and password (hidden input). Passwords are 12–128
+The first start asks for an admin username and password (hidden input). Passwords are 12–128
 characters and must differ from the username. If there is no console, set
 `LUMADESK_ADMIN_USER` and `LUMADESK_ADMIN_PASSWORD` for one-time creation.
+
+### The menu
+
+```
+1) Start remote support server
+2) Complete setup (install everything)
+3) Fetch and update from the repo
+4) Tunnel settings        (ngrok / cloudflared / none)
+5) Network and data settings
+6) Show version and paths
+0) Exit
+```
+
+Options `4` and `5` open sub-menus; `4 → 1`/`4 → 2` opens one tunnel's own screen (token, install,
+on/off, verify). Nothing is marked "done" until its own verify step passes.
 
 ### The three URLs
 
@@ -51,7 +70,7 @@ After a successful start the banner shows three different addresses:
 ```
 Local    : http://localhost:8765
 Network  : http://192.168.1.20:8765   (primary)
-Tunnel   : not available (choose option 4 in the menu)
+Tunnel   : not available (menu option 4 → tunnel settings)
 
 Admin (local only): http://127.0.0.1:8766
 ```
@@ -65,12 +84,23 @@ Admin (local only): http://127.0.0.1:8766
 
 To reach a machine that is not on your LAN, install [ngrok](https://ngrok.com/) or
 [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
-and pick option `4` in the menu before starting. Lumadesk detects the tunnel URL; ngrok is also
-started automatically when installed.
+from menu option `4`, or let **Complete setup** install it with `winget` and save the token. The
+per-tunnel screen updates the token, turns a provider on/off and verifies it.
+
+Before every start Lumadesk verifies the tunnel: if exactly one is installed it becomes the
+default, if several are installed you are asked which one to use, and if the token/binary check
+fails it starts on the LAN only and tells you why.
 
 > A tunnel exposes the listener to the internet. Prefer HTTPS tunnel URLs: the session cookie is
 > marked `Secure` automatically when the request arrives over HTTPS, and the host console stays
 > loopback-only either way.
+
+### Updating from the repo
+
+Menu option `3` asks for a repository URL (default: this project's GitHub URL), downloads the
+archive, and compares the **SHA256 of every product file** with your local copy. It lists new and
+changed files, asks `y/N`, and writes only the files you approved. Tests, `memory/`, the data
+directory and `.venv` are never touched; restart Lumadesk afterwards.
 
 ## Platform support (honest limits)
 
@@ -112,7 +142,7 @@ it unless you tick "can use terminal" when creating the user.
 ## Security model
 
 - Passwords are hashed with Argon2id (OWASP baseline). No plaintext password is ever stored or
-  logged; the attack pass in `memory/evidence/attack-pass.txt` verifies this.
+  logged; the development branch keeps the full attack transcript.
 - Sessions are JWT (HS256) in an HttpOnly, SameSite=Lax cookie, plus a server-side row so a token
   can be revoked. Both an idle timeout and an absolute lifetime apply; "Still there?" warns before
   an idle logout.

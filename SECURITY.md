@@ -25,10 +25,10 @@ Only the latest release is supported with security fixes.
 | Files | 50 MB cap, one directory per transfer, SHA256 recorded, direction-isolated downloads, sanitised names |
 | Secrets | JWT secret in `secret.key` (data dir, `0700` where supported); passwords and tokens never logged |
 
-## What was tested (v0.1.0)
+## What was tested (v0.2.0)
 
-A real, scripted attack pass was run against a live server; every attempt was blocked. Full output:
-`memory/evidence/attack-pass.txt`. It covered:
+A real, scripted attack pass was run against a live server; every attempt was blocked. The full
+transcript is kept on the development branch. It covered:
 
 - unauthenticated HTTP and WebSocket access, `/admin` on the public port
 - JWT tampering, `alg=none`, expired tokens, revoked tokens

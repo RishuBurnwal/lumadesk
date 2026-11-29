@@ -107,6 +107,7 @@ def _complete_setup_and_relaunch() -> int:
         return 1
     print()
     print("  Setup finished. Relaunching Lumadesk with the project venv...")
+    sys.stdout.flush()
     try:
         return _reexec_in_venv(venv)
     except KeyboardInterrupt:  # pragma: no cover - console control event
@@ -248,6 +249,8 @@ def render_provider_menu(data_dir: Path, provider: str) -> str:
 
 def complete_setup(data_dir: Path) -> bool:
     """Install dependencies, pick a tunnel, install it and save its token."""
+    from lumadesk import setup  # bootstrap mode has no module-level import
+
     root = setup.project_root()
     print()
     print("== Complete setup ==")

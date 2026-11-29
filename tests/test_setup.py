@@ -112,8 +112,21 @@ def test_configure_ngrok_token_rejected(monkeypatch):
     assert ok is False and "invalid token" in detail
 
 
+def test_venv_missing_modules_queries_that_interpreter():
+    import sys
+    from pathlib import Path
+
+    assert setup._venv_missing_modules(Path(sys.executable)) == []
+
+
+def test_venv_missing_modules_reports_broken_interpreter(tmp_path):
+    assert setup._venv_missing_modules(tmp_path / "missing-python") == [
+        "venv interpreter failed"]
+
+
 def test_verify_setup_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(setup, "missing_modules", lambda: [])
+    monkeypatch.setattr(setup, "_venv_missing_modules", lambda python: [])
     monkeypatch.setattr(setup, "venv_python", lambda root=None: tmp_path / "py")
     rows = setup.verify_setup(tmp_path)
     items = [row[0] for row in rows]
