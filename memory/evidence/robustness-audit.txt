@@ -1,0 +1,32 @@
+Robustness pass — 2026-11-29 (live two/three-browser run)
+
+Setup: fresh data dir; unattended=ON and max_viewers=5 so two viewers connect; real capture engine
+on this Windows desktop; Chromium with fake mic devices.
+
+[PASS] viewer receives STUN iceServers
+       -> [{'urls': ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}]
+[PASS] viewer A streams (state=streaming, frames flowing)
+[PASS] viewer B streams
+[PASS] both viewers connect audio (a=True b=True)
+[PASS] audio bytes reach both viewers (a=3172 b=3500)
+[PASS] host keeps one peer connection per viewer (peers=2)
+[PASS] hidden tab stops receiving frames (before=32 after=32; server pump paused)
+[PASS] frames resume when the tab is visible again
+[PASS] viewer reconnects after a dropped socket (exponential backoff)
+[PASS] no page errors
+
+What changed:
+- lumadesk/rtc.py: build iceServers from LUMADESK_STUN / LUMADESK_TURN_URL / _USER / _PASSWORD;
+  public STUN is the default. GET /api/rtc-config on both listeners (session required on public).
+- LinkHub: viewers are keyed by session id; host->viewer signalling is routed to one viewer with a
+  "to" field, viewer->host carries "from"; presence lists viewer_ids. One RTCPeerConnection per
+  viewer on the host, so multiple viewers no longer share a peer.
+- capture.py: notes the send time reported by the pump and adapts fps first, then JPEG quality
+  (down to 0.5x) when the budget is missed; recovers when it is not.
+- server.py: pump reports send time; a "stream: paused" message pauses the pump for hidden tabs;
+  hello is now sent before the frame pump starts; GET /api/stats exposes runtime counters.
+- viewer.js: exponential-backoff reconnect (capped 30 s), reconnect on 'online' and on visibility,
+  drop frames while hidden.
+- Fix found during this pass: LinkHub.handle had been made async; an async function always returns
+  a truthy Promise, so viewer.js treated every message (hello/frame) as handled and stopped
+  rendering. It is synchronous again.

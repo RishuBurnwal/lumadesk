@@ -23,6 +23,7 @@ DEFAULT_MAX_WIDTH = 1600
 DEFAULT_QUALITY = 60
 DEFAULT_FPS = 12
 MIN_SCALE = 0.25
+MIN_QUALITY_SCALE = 0.5
 
 
 @dataclass(frozen=True)
@@ -190,6 +191,8 @@ class CaptureEngine:
         self._last_hash: bytes | None = None
         self._seq = 0
         self._scale = 1.0
+        self._quality = 1.0  # <1 lowers the JPEG quality when the link is the bottleneck
+        self._send_ms = 0.0
         self._last_encode_ms = 0.0
         self._stats = CaptureStats()
 
@@ -216,6 +219,11 @@ class CaptureEngine:
         with self._lock:
             self._viewers = max(0, count)
 
+    def note_send(self, ms: float) -> None:
+        """The sender reports how long one frame took to reach a viewer (backpressure signal)."""
+        with self._lock:
+            self._send_ms = _ema(self._send_ms, ms)
+
     @property
     def viewers(self) -> int:
         with self._lock:
@@ -237,6 +245,8 @@ class CaptureEngine:
                 "fps": round(s.fps, 2),
                 "cpu": round(s.cpu, 2),
                 "scale": round(self._scale, 2),
+                "quality_scale": round(self._quality, 2),
+                "send_ms": round(self._send_ms, 2),
                 "last_error": s.last_error,
             }
 
@@ -292,7 +302,10 @@ class CaptureEngine:
             encode_ms = self._last_encode_ms
             grab_ms = (grabbed - started) * 1000
             budget = 1.0 / max(1.0, float(settings.get("fps", DEFAULT_FPS)) * self._scale)
-            self._adapt(elapsed, budget)
+            # slowest of "produce a frame" and "ship a frame to the viewer"
+            with self._lock:
+                send_s = self._send_ms / 1000.0
+            self._adapt(max(elapsed, send_s), budget)
 
             now = time.monotonic()
             if last_ts:
@@ -317,10 +330,17 @@ class CaptureEngine:
                 time.sleep(sleep_for)
 
     def _adapt(self, elapsed: float, budget: float) -> None:
+        """Step fps down first, then JPEG quality, when frames miss the budget (D12)."""
         if elapsed > budget:
-            self._scale = max(MIN_SCALE, self._scale * 0.75)
+            if self._scale > MIN_SCALE:
+                self._scale = max(MIN_SCALE, self._scale * 0.75)
+            elif self._quality > MIN_QUALITY_SCALE:
+                self._quality = max(MIN_QUALITY_SCALE, self._quality - 0.1)
         elif elapsed < budget * 0.4:
-            self._scale = min(1.0, self._scale + 0.05)
+            if self._quality < 1.0:
+                self._quality = min(1.0, self._quality + 0.05)
+            else:
+                self._scale = min(1.0, self._scale + 0.05)
 
     def _encode(
         self,
@@ -336,7 +356,8 @@ class CaptureEngine:
         if (new_w, new_h) != (width, height):
             image = image.resize((new_w, new_h), Image.Resampling.BILINEAR)
         buffer = io.BytesIO()
-        quality = int(settings.get("jpeg_quality", DEFAULT_QUALITY))
+        base_quality = int(settings.get("jpeg_quality", DEFAULT_QUALITY))
+        quality = max(20, round(base_quality * self._quality))
         image.save(buffer, format="JPEG", quality=quality, optimize=False)
         self._seq += 1
         frame = Frame(

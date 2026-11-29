@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.websockets import WebSocketDisconnect
 
-from . import auth, input_ctl
+from . import auth, input_ctl, rtc
 from .config import SETTINGS_SPEC
 from .db import Database
 from .sessions import Session, SessionManager
@@ -70,7 +70,8 @@ class LinkHub:
     """Text chat and WebRTC signalling between the host console and viewers (T23).
 
     Host sockets come from the localhost admin app, viewer sockets from the public app;
-    the server only relays, so no audio ever passes through it.
+    the server only relays, so no audio ever passes through it. Each viewer is identified by its
+    session id (jti) so the host can keep one peer connection per viewer and target its answers.
     """
 
     MAX_TEXT = 2000
@@ -79,22 +80,32 @@ class LinkHub:
 
     def __init__(self) -> None:
         self._hosts: set[WebSocket] = set()
-        self._viewers: set[WebSocket] = set()
+        self._viewers: dict[str, set[WebSocket]] = {}
         self._lock = asyncio.Lock()
 
-    async def add(self, role: str, ws: WebSocket) -> None:
+    async def add(self, role: str, ws: WebSocket, conn_id: str = "") -> None:
         async with self._lock:
-            self._sockets(role).add(ws)
+            if role == "host":
+                self._hosts.add(ws)
+            else:
+                self._viewers.setdefault(conn_id, set()).add(ws)
 
-    async def remove(self, role: str, ws: WebSocket) -> None:
+    async def remove(self, role: str, ws: WebSocket, conn_id: str = "") -> None:
         async with self._lock:
-            self._sockets(role).discard(ws)
-
-    def _sockets(self, role: str) -> set[WebSocket]:
-        return self._hosts if role == "host" else self._viewers
+            if role == "host":
+                self._hosts.discard(ws)
+                return
+            conns = self._viewers.get(conn_id)
+            if conns is not None:
+                conns.discard(ws)
+                if not conns:
+                    self._viewers.pop(conn_id, None)
 
     def viewer_count(self) -> int:
-        return len(self._viewers)
+        return sum(len(sockets) for sockets in self._viewers.values())
+
+    def viewer_ids(self) -> list[str]:
+        return sorted(self._viewers)
 
     def host_online(self) -> bool:
         return bool(self._hosts)
@@ -106,16 +117,42 @@ class LinkHub:
                 await ws.send_json(payload)
 
     async def chat(self, role: str, actor: str, text: str) -> None:
-        await self._send(self._hosts | self._viewers,
-                         {"type": "chat", "from": role, "actor": actor, "text": text})
+        everyone = set(self._hosts)
+        for sockets in self._viewers.values():
+            everyone |= sockets
+        await self._send(everyone, {"type": "chat", "from": role, "actor": actor, "text": text})
 
-    async def signal(self, role: str, payload: dict) -> None:
-        targets = self._hosts if role == "viewer" else self._viewers
-        await self._send(targets, payload)
+    async def signal(self, role: str, payload: dict, conn_id: str = "", target: str = "") -> None:
+        """Relay a signalling message.
+
+        Viewer -> host: delivered to the host console, tagged with the viewer's id.
+        Host -> viewer: delivered only to `target` (one viewer); without a target the message is
+        broadcast to every viewer, which keeps the single-viewer case simple.
+        """
+        if role == "viewer":
+            message = {**payload, "from": conn_id}
+            await self._send(self._hosts, message)
+            return
+        if target and target in self._viewers:
+            await self._send(self._viewers[target], payload)
+            return
+        everyone: set[WebSocket] = set()
+        for sockets in self._viewers.values():
+            everyone |= sockets
+        await self._send(everyone, payload)
+
+    def close_viewer(self, conn_id: str) -> None:
+        """Drop the sockets of a viewer that vanished, so counts stay honest."""
+        self._viewers.pop(conn_id, None)
 
     async def presence(self) -> None:
-        await self._send(self._hosts, {"type": "peer", "viewers": self.viewer_count()})
-        await self._send(self._viewers, {"type": "host", "online": self.host_online()})
+        await self._send(self._hosts, {
+            "type": "peer",
+            "viewers": self.viewer_count(),
+            "viewer_ids": self.viewer_ids(),
+        })
+        await self._send(set().union(*self._viewers.values()) if self._viewers else set(),
+                         {"type": "host", "online": self.host_online()})
 
 
 def validate_chat(message: dict) -> str:
@@ -375,6 +412,13 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             "controller": session.controller,
         })
 
+    @app.get("/api/rtc-config")
+    def rtc_config(request: Request) -> Response:
+        """ICE servers for the audio link; only a signed-in viewer may read them (TURN creds)."""
+        if session_from_request(ctx, request) is None:
+            return JSONResponse({"detail": "no session"}, status_code=401)
+        return JSONResponse({"iceServers": rtc.ice_servers()})
+
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
         nonlocal viewer_count
@@ -400,19 +444,21 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 ctx.engine.set_viewers(viewer_count)
 
         await hub.add(session.jti, websocket)
+        # hello goes out before the frame pump starts, so the client always sees it first
+        await websocket.send_json({"type": "hello", "jti": session.jti})
+        paused = {"value": False}
         watcher = asyncio.create_task(_watch_expiry(ctx, hub, websocket, token, session.jti))
         pump = (
-            asyncio.create_task(_pump_frames(ctx, websocket))
+            asyncio.create_task(_pump_frames(ctx, websocket, paused))
             if ctx.engine is not None else None
         )
         try:
-            await websocket.send_json({"type": "hello", "jti": session.jti})
             if ctx.engine is None:
                 await websocket.send_json({
                     "type": "no_capture",
                     "message": "screen sharing is not available on this platform",
                 })
-            await link.add("viewer", websocket)
+            await link.add("viewer", websocket, session.jti)
             await link.presence()
             while True:
                 raw = await websocket.receive_text()
@@ -426,10 +472,14 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 elif kind in ("activity", "still_here"):
                     ctx.sessions.touch(session.jti)
                     await websocket.send_json({"type": "pong"})
+                elif kind == "stream":
+                    # A hidden tab tells us to stop encoding/sending frames (CPU saving).
+                    paused["value"] = bool(message.get("paused"))
                 elif kind in ("mouse", "wheel", "key", "combo"):
                     await _handle_input(ctx, websocket, session, message)
                 elif kind in ("chat", "rtc"):
-                    await _handle_link(ctx, websocket, "viewer", session.username, message)
+                    await _handle_link(ctx, websocket, "viewer", session.username, message,
+                                       conn_id=session.jti)
         except (RuntimeError, WebSocketDisconnect):
             pass
         finally:
@@ -440,7 +490,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                         await task
             await hub.remove(session.jti, websocket)
             if ctx.link is not None:
-                await ctx.link.remove("viewer", websocket)
+                await ctx.link.remove("viewer", websocket, session.jti)
                 await ctx.link.presence()
             async with viewer_lock:
                 viewer_count -= 1
@@ -478,7 +528,8 @@ async def _handle_input(
 
 
 async def _handle_link(
-    ctx: AppContext, ws: WebSocket, role: str, actor: str, message: dict
+    ctx: AppContext, ws: WebSocket, role: str, actor: str, message: dict, conn_id: str = "",
+    target: str = "",
 ) -> None:
     """Relay chat text and WebRTC signalling; both sides only ever see validated data."""
     if ctx.link is None:
@@ -497,18 +548,31 @@ async def _handle_link(
     except ValueError as exc:
         await ws.send_json({"type": "rejected", "reason": "rtc", "detail": str(exc)})
         return
-    await ctx.link.signal(role, payload)
+    await ctx.link.signal(role, payload, conn_id=conn_id, target=target)
 
 
-async def _pump_frames(ctx: AppContext, ws: WebSocket) -> None:
-    """Send every new frame as header JSON + binary JPEG; latest frame wins."""
+async def _pump_frames(
+    ctx: AppContext, ws: WebSocket, paused: dict[str, bool] | None = None
+) -> None:
+    """Send every new frame as header JSON + binary JPEG; latest frame wins.
+
+    Sending the latest frame (never a queue) bounds memory even for a slow client: while a send
+    is in flight the capture thread simply overwrites the single buffer.
+    """
     last_seq = -1
     while True:
+        if paused is not None and paused.get("value"):
+            await asyncio.sleep(0.1)
+            continue
         frame = ctx.engine.latest() if ctx.engine is not None else None
         if frame is not None and frame.seq != last_seq:
             last_seq = frame.seq
+            started = time.perf_counter()
             await ws.send_json(frame.header())
             await ws.send_bytes(frame.jpeg)
+            note = getattr(ctx.engine, "note_send", None)
+            if note is not None:
+                note((time.perf_counter() - started) * 1000)
         await asyncio.sleep(0.02)
 
 
@@ -587,6 +651,10 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
     def admin_page() -> Response:
         return FileResponse(ADMIN_PAGE)
 
+    @app.get("/api/rtc-config")
+    def rtc_config() -> Response:
+        return JSONResponse({"iceServers": rtc.ice_servers()})
+
     @app.websocket("/ws/host")
     async def ws_host(websocket: WebSocket) -> None:
         """Local host console: chat + WebRTC signalling partner for the viewer."""
@@ -607,7 +675,8 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
                 except ValueError:
                     continue
                 if isinstance(message, dict) and message.get("type") in ("chat", "rtc"):
-                    await _handle_link(ctx, websocket, "host", "host", message)
+                    target = message.get("to") if isinstance(message.get("to"), str) else ""
+                    await _handle_link(ctx, websocket, "host", "host", message, target=target)
         except (RuntimeError, WebSocketDisconnect):
             pass
         finally:
@@ -703,6 +772,19 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
                 "active": idle_left > 0 and s.expires_at > now,
             })
         return JSONResponse({"sessions": sessions})
+
+    @app.get("/api/stats")
+    def stats() -> Response:
+        """Runtime counters for debugging and monitoring (fps, viewers, link state)."""
+        data: dict[str, object] = {
+            "viewers": link.viewer_count(),
+            "host_online": link.host_online(),
+            "sessions": len(ctx.sessions.list_all()),
+        }
+        engine = ctx.engine
+        if engine is not None and hasattr(engine, "stats"):
+            data["capture"] = engine.stats()
+        return JSONResponse(data)
 
     @app.post("/api/sessions/{jti}/approve")
     async def approve_session(jti: str) -> Response:

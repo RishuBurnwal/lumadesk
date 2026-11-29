@@ -97,6 +97,61 @@ def test_chat_and_offers_reach_the_host_console(apps):
         _next_json(host, "peer")
 
 
+def test_rtc_config_needs_a_session_and_lists_stun(apps, monkeypatch):
+    ctx, public, admin = apps
+    monkeypatch.delenv("LUMADESK_STUN", raising=False)
+    assert public.get("/api/rtc-config").status_code == 401
+    cookie = _viewer_cookie(ctx)
+    data = public.get("/api/rtc-config", headers={"cookie": cookie}).json()
+    assert any("stun:" in str(entry.get("urls")) for entry in data["iceServers"])
+    host_data = admin.get("/api/rtc-config").json()
+    assert host_data["iceServers"]
+
+
+def test_rtc_config_includes_turn_from_env(apps, monkeypatch):
+    ctx, public, _ = apps
+    monkeypatch.setenv("LUMADESK_TURN_URL", "turn:turn.example:3478")
+    monkeypatch.setenv("LUMADESK_TURN_USER", "u")
+    monkeypatch.setenv("LUMADESK_TURN_PASSWORD", "p")
+    cookie = _viewer_cookie(ctx)
+    servers = public.get("/api/rtc-config", headers={"cookie": cookie}).json()["iceServers"]
+    turn = [s for s in servers if any(str(u).startswith("turn:") for u in s["urls"])]
+    assert turn and turn[0]["username"] == "u" and turn[0]["credential"] == "p"
+
+
+def _jti(ctx, cookie):
+    return ctx.sessions.verify(cookie.split("=", 1)[1]).jti
+
+
+def test_signals_are_routed_to_one_viewer(apps):
+    ctx, public, admin = apps
+    ctx.db.set_setting("max_viewers", 5)
+    cookie_a = _viewer_cookie(ctx)
+    cookie_b = _viewer_cookie(ctx)
+    with admin.websocket_connect(ADMIN_WS, headers=_host_headers()) as host:
+        host.receive_json()
+        _next_json(host, "peer")
+        with public.websocket_connect(
+            "/ws", headers={"origin": "http://testserver", "cookie": cookie_a}
+        ) as viewer_a:
+            _next_json(viewer_a, "hello")
+            assert len(_next_json(host, "peer")["viewer_ids"]) == 1
+            with public.websocket_connect(
+                "/ws", headers={"origin": "http://testserver", "cookie": cookie_b}
+            ) as viewer_b:
+                _next_json(viewer_b, "hello")
+                peer = _next_json(host, "peer")
+                assert set(peer["viewer_ids"]) == {_jti(ctx, cookie_a), _jti(ctx, cookie_b)}
+
+                host.send_text(json.dumps({"type": "rtc", "kind": "answer", "sdp": "to-b",
+                                           "to": _jti(ctx, cookie_b)}))
+                assert _next_json(viewer_b, "rtc")["sdp"] == "to-b"
+
+                host.send_text(json.dumps({"type": "rtc", "kind": "answer", "sdp": "to-a",
+                                           "to": _jti(ctx, cookie_a)}))
+                assert _next_json(viewer_a, "rtc")["sdp"] == "to-a"
+
+
 def test_invalid_chat_and_rtc_are_rejected(apps):
     ctx, public, admin = apps
     cookie = _viewer_cookie(ctx)

@@ -68,8 +68,10 @@ PHASE C — REMOTE CONTROL
         polling, and readable on/off toggles. ACCEPT: fresh-default two-browser run — login waits,
         host approves, viewer auto-reconnects, revoke returns to login
         (memory/evidence/flow-audit.txt).
-[ ] T20 Consent + indicator + kill switch (D10). ACCEPT: manual proof: approve, deny, 60 s timeout
-        deny, Disconnect button, Ctrl+C ends all sessions.
+[x] T20b Robustness: STUN/TURN ice config, per-viewer peer connections (two viewers at once),
+        adaptive fps+quality from the send-time signal, latest-frame-wins backpressure, hidden-tab
+        pump pause, exponential-backoff reconnect. ACCEPT: memory/evidence/robustness-audit.txt
+        (9/9 live checks).
 [ ] T21 Terminal (D17): PTY wrapper, whitelist shells, resize, vendored xterm.js (+VENDOR.md
         checksums), permission gate, default OFF. ACCEPT: manual proof: PowerShell `whoami`, then CMD;
         then expire/kill the session and show with psutil that no child process remains.

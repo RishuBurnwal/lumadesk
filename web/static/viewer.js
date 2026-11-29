@@ -52,13 +52,19 @@ document.getElementById("logout").addEventListener("click", async () => {
 });
 
 document.getElementById("still-there-ok").addEventListener("click", () => {
-  socket.send(JSON.stringify({ type: "still_here" }));
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ type: "still_here" }));
+  }
   dialog.close();
   setState("connected");
 });
 
 const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
-const socket = new WebSocket(`${proto}//${window.location.host}/ws`);
+let socket = null;
+let pingTimer = null;
+let attempts = 0;
+let reconnectTimer = null;
+let stopped = false;
 
 let pendingHeader = null;
 let lastFrameAt = 0;
@@ -113,87 +119,153 @@ function handleBinary(data) {
   const header = pendingHeader;
   pendingHeader = null;
   const blob = data instanceof Blob ? data : new Blob([data], { type: "image/jpeg" });
-  createImageBitmap(blob).then((bitmap) => drawFrame(header, bitmap)).catch(() => {});
+  createImageBitmap(blob).then((bitmap) => {
+    if (!document.hidden) drawFrame(header, bitmap);
+    else if (bitmap.close) bitmap.close();  // hidden tab: drop the frame
+  }).catch(() => {});
 }
 
-socket.binaryType = "blob";
-socket.addEventListener("open", () => {
-  setState("connected");
-  if (window.LumadeskLink) window.LumadeskLink.attach(socket);
-  setInterval(() => {
-    if (socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type: "ping" }));
+/* Tell the server to stop encoding while the tab is hidden (CPU saving). */
+function sendStreamState() {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ type: "stream", paused: document.hidden }));
+  }
+}
+
+function scheduleReconnect() {
+  if (stopped || reconnectTimer) return;
+  if (document.hidden) return;  // wait until the user comes back
+  const delay = Math.min(30000, 1000 * Math.pow(2, attempts));
+  attempts += 1;
+  setState(`reconnecting in ${Math.round(delay / 1000)}s`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect();
+  }, delay);
+}
+
+function connect() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+  socket = new WebSocket(`${proto}//${window.location.host}/ws`);
+  socket.binaryType = "blob";
+  window.__ws = socket;
+  socket.addEventListener("open", () => {
+    attempts = 0;
+    setState("connected");
+    if (window.LumadeskLink) window.LumadeskLink.attach(socket);
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "ping" }));
+      }
+    }, 20000);
+    sendStreamState();
+  });
+
+  socket.addEventListener("message", (event) => {
+    if (typeof event.data !== "string") {
+      handleBinary(event.data);
+      return;
     }
-  }, 20000);
+    const msg = JSON.parse(event.data);
+    window.__lastMsg = msg.type;
+    if (window.LumadeskLink && window.LumadeskLink.handle(msg)) return;
+    if (msg.type === "hello") {
+      setState("waiting for video stream");
+    } else if (msg.type === "frame") {
+      window.__framesReceived = (window.__framesReceived || 0) + 1;
+      pendingHeader = msg;
+    } else if (msg.type === "no_capture") {
+      setState(msg.message || "screen sharing unavailable");
+    } else if (msg.type === "full") {
+      setState(`viewer limit reached: ${msg.message}`);
+    } else if (msg.type === "expiring") {
+      dialogText.textContent =
+        `This session ends in ${msg.seconds}s because of inactivity.`;
+      if (!dialog.open) dialog.showModal();
+      setState(`expires in ${msg.seconds}s`);
+    } else if (msg.type === "pong") {
+      // keep-alive only; never extends the idle timer (D6)
+    }
+  });
+
+  socket.addEventListener("close", (event) => {
+    if (pingTimer) {
+      clearInterval(pingTimer);
+      pingTimer = null;
+    }
+    if (window.LumadeskLink) window.LumadeskLink.disconnect();
+    if (event.code === 4000) {
+      stopped = true;
+      setState("session ended");
+      window.location.href = "/login?next=/";
+      return;
+    }
+    if (event.code === 1013) {
+      stopped = true;
+      setState("viewer limit reached");
+      return;
+    }
+    // Any other close (1008, and 1006 when the server rejects the handshake before
+    // accepting): ask the server whether we are signed out, pending, or just dropped.
+    setState("checking session...");
+    fetch("/api/session", { cache: "no-store" })
+      .then((res) => (res.status === 401 ? null : res.json()))
+      .then((data) => {
+        if (!data) {
+          stopped = true;
+          window.location.href = "/login?next=/";
+          return;
+        }
+        if (!data.approved) {
+          setPending(`signed in as ${data.username}`);
+          setTimeout(pollApproval, 3000);
+          return;
+        }
+        scheduleReconnect();
+      })
+      .catch(() => scheduleReconnect());
+  });
+
+  socket.addEventListener("error", () => {
+    // The close handler decides what to do; Chrome fires error+close for a refused
+    // handshake (code 1006) when the host has not approved the session yet.
+  });
+
+  return socket;
+}
+
+/* Reconnect immediately when the network returns or the tab becomes visible again. */
+window.addEventListener("online", () => {
+  if (!socket || socket.readyState === WebSocket.CLOSED) {
+    attempts = 0;
+    connect();
+  }
 });
 
-socket.addEventListener("message", (event) => {
-  if (typeof event.data !== "string") {
-    handleBinary(event.data);
-    return;
-  }
-  const msg = JSON.parse(event.data);
-  if (window.LumadeskLink && window.LumadeskLink.handle(msg)) return;
-  if (msg.type === "hello") {
-    setState("waiting for video stream");
-  } else if (msg.type === "frame") {
-    pendingHeader = msg;
-  } else if (msg.type === "no_capture") {
-    setState(msg.message || "screen sharing unavailable");
-  } else if (msg.type === "full") {
-    setState(`viewer limit reached: ${msg.message}`);
-  } else if (msg.type === "expiring") {
-    dialogText.textContent =
-      `This session ends in ${msg.seconds}s because of inactivity.`;
-    if (!dialog.open) dialog.showModal();
-    setState(`expires in ${msg.seconds}s`);
-  } else if (msg.type === "pong") {
-    // keep-alive only; never extends the idle timer (D6)
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    if (!socket || socket.readyState === WebSocket.CLOSED) {
+      attempts = 0;
+      connect();
+    } else {
+      sendStreamState();
+    }
+  } else {
+    sendStreamState();
   }
 });
 
-socket.addEventListener("close", (event) => {
-  if (window.LumadeskLink) window.LumadeskLink.disconnect();
-  if (event.code === 4000) {
-    setState("session ended");
-    window.location.href = "/login?next=/";
-    return;
-  }
-  if (event.code === 1013) {
-    setState("viewer limit reached");
-    return;
-  }
-  // Any other close (1008, and 1006 when the server rejects the handshake before
-  // accepting): ask the server whether we are signed out, pending, or just dropped.
-  setState("checking session...");
-  fetch("/api/session", { cache: "no-store" })
-    .then((res) => (res.status === 401 ? null : res.json()))
-    .then((data) => {
-      if (!data) {
-        window.location.href = "/login?next=/";
-        return;
-      }
-      if (!data.approved) {
-        setPending(`signed in as ${data.username}`);
-        setTimeout(pollApproval, 3000);
-        return;
-      }
-      setState("reconnecting...");
-      setTimeout(() => window.location.reload(), 3000);
-    })
-    .catch(() => setState("disconnected"));
-});
-
-socket.addEventListener("error", () => {
-  // The close handler decides what to do; Chrome fires error+close for a refused
-  // handshake (code 1006) when the host has not approved the session yet.
-});
+connect();
 
 /* --- input (D15/D16) ----------------------------------------------------
    Normalised 0..1 coordinates; printable characters go as event.key,
    everything else through the server-side KeyboardEvent.code whitelist. */
 function sendInput(payload) {
-  if (socket.readyState !== WebSocket.OPEN) return;
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
   socket.send(JSON.stringify(payload));
 }
 

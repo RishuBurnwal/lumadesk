@@ -116,6 +116,37 @@ def test_engine_skips_identical_frames():
         engine.stop()
 
 
+def test_adapt_drops_fps_then_quality_and_recovers():
+    engine = make_engine({"fps": 12, "jpeg_quality": 60, "max_width": 1600},
+                         FakeGrabber())
+    engine._adapt(1.0, 0.1)  # over budget
+    assert engine._scale < 1.0
+    engine._scale = capture.MIN_SCALE
+    engine._adapt(1.0, 0.1)
+    assert engine._quality < 1.0
+    for _ in range(200):
+        engine._adapt(0.0, 0.1)  # way under budget: climb back
+    assert engine._quality == 1.0 and engine._scale == 1.0
+
+
+def test_note_send_is_a_backpressure_signal():
+    engine = make_engine({"fps": 12, "jpeg_quality": 60, "max_width": 1600},
+                         FakeGrabber())
+    engine.note_send(40.0)
+    assert engine.stats()["send_ms"] > 0
+    engine.note_send(400.0)
+    assert engine.stats()["send_ms"] > 40.0
+
+
+def test_quality_scale_lowers_the_jpeg_quality():
+    engine = make_engine({"fps": 12, "jpeg_quality": 60, "max_width": 1600},
+                         FakeGrabber())
+    engine._quality = 0.5
+    frame = engine._encode(_solid(320, 180), 320, 180, (0, 0, 320, 180),
+                           {"jpeg_quality": 60, "max_width": 1600})
+    assert frame.quality == 30
+
+
 @pytest.mark.skipif(os.name != "nt", reason="real screen capture only on Windows")
 def test_real_capture_one_second():
     settings = {"fps": 10, "jpeg_quality": 40, "max_width": 800, "monitor_index": 0}

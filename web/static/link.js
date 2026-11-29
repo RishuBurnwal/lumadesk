@@ -1,6 +1,9 @@
-/* Text chat + full-duplex audio link (T23).
+/* Text chat + full-duplex audio link.
    Shared by the host console (admin page) and the viewer page. The page declares its role
-   with <body data-role="host|viewer">; the server only relays messages. */
+   with <body data-role="host|viewer">; the server only relays messages.
+
+   Audio: one RTCPeerConnection per viewer on the host, so two viewers never share a peer.
+   Signalling messages carry the viewer's session id, letting the host target its answers. */
 (function () {
   const role = document.body.dataset.role === "host" ? "host" : "viewer";
   const chatForm = document.getElementById("chat-form");
@@ -11,15 +14,19 @@
   const muteBtn = document.getElementById("audio-mute");
   const remoteAudio = document.getElementById("remote-audio");
 
+  const DEFAULT_ICE = [{ urls: ["stun:stun.l.google.com:19302"] }];
+
   let socket = null;
-  let pc = null;
   let localStream = null;
   let audioStarted = false;
-  let remoteReady = false;
   let viewers = 0;
+  let viewerIds = [];
   let hostOnline = false;
-  let pendingOffer = null;
-  const pendingCandidates = [];
+  let viewerId = "";        // this page's session id when it is a viewer
+  let iceServers = DEFAULT_ICE;
+
+  /* viewer side: exactly one peer; host side: a map id -> peer entry */
+  const peers = new Map();
 
   function setAudioStatus(text, bad) {
     if (!audioStatus) return;
@@ -78,7 +85,21 @@
     });
   }
 
-  /* --- audio: one peer connection carries both microphones (full duplex) --- */
+  /* --- ICE configuration (STUN/TURN) ------------------------------------ */
+  async function loadIceServers() {
+    try {
+      const res = await fetch("/api/rtc-config", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.iceServers) && data.iceServers.length) {
+        iceServers = data.iceServers;
+      }
+    } catch (err) {
+      // fall back to the built-in STUN list
+    }
+  }
+
+  /* --- audio ------------------------------------------------------------ */
   function attachRemote(stream) {
     if (remoteAudio) {
       remoteAudio.srcObject = stream;
@@ -89,31 +110,6 @@
     setAudioStatus("audio: connected");
   }
 
-  function flushCandidates() {
-    if (!pc || !remoteReady) return;
-    while (pendingCandidates.length) {
-      const candidate = pendingCandidates.shift();
-      pc.addIceCandidate(candidate).catch(() => {});
-    }
-  }
-
-  function wire(peer) {
-    peer.onicecandidate = (event) => {
-      if (event.candidate) {
-        send({ type: "rtc", kind: "candidate", candidate: event.candidate.toJSON() });
-      }
-    };
-    peer.onconnectionstatechange = () => {
-      window.__audioState = peer.connectionState;
-      if (peer.connectionState === "failed" || peer.connectionState === "disconnected") {
-        setAudioStatus(`audio: ${peer.connectionState}`, true);
-      }
-    };
-    peer.ontrack = (event) => {
-      if (event.streams && event.streams[0]) attachRemote(event.streams[0]);
-    };
-  }
-
   async function ensureStream() {
     if (!localStream) {
       localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -121,14 +117,50 @@
     return localStream;
   }
 
-  function watchStats(peer) {
-    const timer = setInterval(async () => {
-      if (peer !== pc || peer.connectionState === "closed") {
-        clearInterval(timer);
+  function peerKey(id) {
+    return id || "default";
+  }
+
+  function newPeer(id) {
+    const key = peerKey(id);
+    const existing = peers.get(key);
+    if (existing) existing.pc.close();
+    const entry = {
+      id: id || "",
+      pc: new RTCPeerConnection({ iceServers }),
+      ready: false,
+      pending: [],
+      statsTimer: null,
+    };
+    entry.pc.onicecandidate = (event) => {
+      if (!event.candidate) return;
+      const payload = { type: "rtc", kind: "candidate", candidate: event.candidate.toJSON() };
+      if (role === "host" && entry.id) payload.to = entry.id;
+      send(payload);
+    };
+    entry.pc.onconnectionstatechange = () => {
+      window.__audioState = entry.pc.connectionState;
+      if (entry.pc.connectionState === "failed" || entry.pc.connectionState === "disconnected") {
+        setAudioStatus(`audio: ${entry.pc.connectionState}`, true);
+      }
+    };
+    entry.pc.ontrack = (event) => {
+      if (event.streams && event.streams[0]) attachRemote(event.streams[0]);
+    };
+    peers.set(key, entry);
+    window.__hostPeers = peers.size;
+    watchStats(entry);
+    return entry;
+  }
+
+  function watchStats(entry) {
+    entry.statsTimer = setInterval(async () => {
+      if (entry.pc.connectionState === "closed") {
+        clearInterval(entry.statsTimer);
         return;
       }
       try {
-        const stats = await peer.getStats();
+        const stats = await entry.pc.getStats();
         stats.forEach((report) => {
           if (report.type === "inbound-rtp" && report.kind === "audio") {
             window.__audioBytesReceived = report.bytesReceived || 0;
@@ -140,78 +172,94 @@
     }, 500);
   }
 
-  function newPeer() {
-    if (pc) pc.close();
-    pc = new RTCPeerConnection({ iceServers: [] });
-    remoteReady = false;
-    pendingCandidates.length = 0;
-    wire(pc);
-    return pc;
+  function preparePeer(id) {
+    const entry = newPeer(id);
+    if (localStream) {
+      for (const track of localStream.getTracks()) entry.pc.addTrack(track, localStream);
+    }
+    return entry;
   }
 
-  function preparePeer() {
-    newPeer();
-    for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
-    watchStats(pc);
-    return pc;
+  function flush(entry) {
+    if (!entry || !entry.ready) return;
+    while (entry.pending.length) {
+      const candidate = entry.pending.shift();
+      entry.pc.addIceCandidate(candidate).catch(() => {});
+    }
   }
 
-  async function offer() {
-    if (!pc) return;
-    const description = await pc.createOffer();
-    await pc.setLocalDescription(description);
-    send({ type: "rtc", kind: "offer", sdp: pc.localDescription.sdp });
+  async function offer(id) {
+    const entry = peers.get(peerKey(id));
+    if (!entry) return;
+    const description = await entry.pc.createOffer();
+    await entry.pc.setLocalDescription(description);
+    const payload = { type: "rtc", kind: "offer", sdp: entry.pc.localDescription.sdp };
+    if (role === "host" && id) payload.to = id;
+    send(payload);
+  }
+
+  async function onOffer(sdp, from) {
+    if (!audioStarted) {
+      // Never open the microphone without a click: remember the offer until then.
+      window.__pendingOffer = sdp;
+      if (role === "viewer") window.__pendingOfferFrom = from || "";
+      setAudioStatus("audio: host started a call - click Enable audio");
+      return;
+    }
+    const entry = preparePeer(role === "host" ? from : "");
+    await entry.pc.setRemoteDescription({ type: "offer", sdp });
+    entry.ready = true;
+    flush(entry);
+    const answer = await entry.pc.createAnswer();
+    await entry.pc.setLocalDescription(answer);
+    const payload = { type: "rtc", kind: "answer", sdp: entry.pc.localDescription.sdp };
+    if (role === "host" && from) payload.to = from;
+    send(payload);
+  }
+
+  async function onAnswer(sdp, from) {
+    const entry = peers.get(peerKey(role === "host" ? from : ""));
+    if (!entry) return;
+    await entry.pc.setRemoteDescription({ type: "answer", sdp });
+    entry.ready = true;
+    flush(entry);
+  }
+
+  function onCandidate(candidate, from) {
+    const entry = peers.get(peerKey(role === "host" ? from : ""));
+    if (entry && entry.ready) entry.pc.addIceCandidate(candidate).catch(() => {});
+    else if (entry) entry.pending.push(candidate);
   }
 
   async function startAudio() {
     if (audioStarted) return;
     try {
       await ensureStream();
-      preparePeer();
       audioStarted = true;
       markAudioButtonOn();
       if (muteBtn) muteBtn.disabled = false;
       if (role === "host") {
-        if (viewers > 0) {
-          setAudioStatus("audio: connecting to viewer");
-          await offer();
-        } else {
+        if (viewerIds.length === 0) {
           setAudioStatus("audio: on, waiting for a viewer");
+          return;
+        }
+        setAudioStatus("audio: connecting to viewer");
+        for (const id of viewerIds) {
+          preparePeer(id);
+          await offer(id);
         }
       } else {
+        preparePeer("");
         setAudioStatus(hostOnline ? "audio: waiting for host" : "audio: on, host offline");
-        if (pendingOffer) {
-          const sdp = pendingOffer;
-          pendingOffer = null;
-          await onOffer(sdp);
+        if (window.__pendingOffer) {
+          const sdp = window.__pendingOffer;
+          window.__pendingOffer = null;
+          await onOffer(sdp, window.__pendingOfferFrom || "");
         }
       }
     } catch (err) {
       setAudioStatus(`audio: ${err.message}`, true);
     }
-  }
-
-  async function onOffer(sdp) {
-    if (!audioStarted) {
-      // Never open the microphone without a click: remember the offer until then.
-      pendingOffer = sdp;
-      setAudioStatus("audio: host started a call - click Enable audio");
-      return;
-    }
-    preparePeer();  // a fresh peer per offer keeps re-connects clean
-    await pc.setRemoteDescription({ type: "offer", sdp });
-    remoteReady = true;
-    flushCandidates();
-    const answer = await pc.createAnswer();
-    await pc.setLocalDescription(answer);
-    send({ type: "rtc", kind: "answer", sdp: pc.localDescription.sdp });
-  }
-
-  async function onAnswer(sdp) {
-    if (!pc) return;
-    await pc.setRemoteDescription({ type: "answer", sdp });
-    remoteReady = true;
-    flushCandidates();
   }
 
   if (audioBtn) {
@@ -229,25 +277,51 @@
     });
   }
 
+  /* --- incoming messages ------------------------------------------------ */
+  // Synchronous on purpose: the caller uses the return value to decide whether the
+  // message was consumed, and an async function would always return a truthy Promise.
   function handle(message) {
     if (!message || typeof message.type !== "string") return false;
+    if (message.type === "hello") {
+      if (message.jti && message.jti !== "host") viewerId = message.jti;
+      window.__viewerId = viewerId;
+      return false;  // let the page handle its own hello state
+    }
     if (message.type === "chat") {
       const who = message.actor || message.from || "peer";
       append(who, message.text);
       return true;
     }
     if (message.type === "peer") {
-      const wasEmpty = viewers === 0;
+      const previous = viewerIds;
+      viewerIds = Array.isArray(message.viewer_ids) ? message.viewer_ids.slice() : [];
       viewers = Number(message.viewers) || 0;
       window.__peerCount = viewers;
-      if (audioStarted) {
+      if (role === "host") {
+        // open a peer for each newly attached viewer, close peers for departed ones
+        const removed = previous.filter((id) => !viewerIds.includes(id));
+        for (const id of removed) {
+          const entry = peers.get(peerKey(id));
+          if (entry) {
+            clearInterval(entry.statsTimer);
+            entry.pc.close();
+            peers.delete(peerKey(id));
+          }
+        }
+        window.__hostPeers = peers.size;
+        if (audioStarted) {
+          for (const id of viewerIds) {
+            if (!peers.has(peerKey(id))) {
+              preparePeer(id);
+              offer(id).catch(() => {});
+            }
+          }
+        }
+      }
+      if (audioStarted && role === "viewer") {
         setAudioStatus(
           viewers > 0 ? "audio: viewer online" : "audio: on, waiting for a viewer"
         );
-      }
-      if (role === "host" && viewers > 0 && audioStarted && wasEmpty) {
-        preparePeer();
-        offer().catch(() => {});
       }
       return true;
     }
@@ -260,15 +334,13 @@
       return true;
     }
     if (message.type === "rtc") {
-      if (message.kind === "offer") onOffer(message.sdp).catch((err) => {
+      const from = typeof message.from === "string" ? message.from : "";
+      if (message.kind === "offer") onOffer(message.sdp, from).catch((err) => {
         setAudioStatus(`audio: ${err.message}`, true);
       });
-      if (message.kind === "answer") onAnswer(message.sdp).catch(() => {});
+      if (message.kind === "answer") onAnswer(message.sdp, from).catch(() => {});
       if (message.kind === "candidate") {
-        const candidate = message.candidate;
-        if (!candidate) return true;
-        if (pc && remoteReady) pc.addIceCandidate(candidate).catch(() => {});
-        else pendingCandidates.push(candidate);
+        if (message.candidate) onCandidate(message.candidate, from);
       }
       return true;
     }
@@ -281,12 +353,14 @@
 
   function disconnect() {
     socket = null;
-    if (pc) {
-      pc.close();
-      pc = null;
+    for (const entry of peers.values()) {
+      clearInterval(entry.statsTimer);
+      entry.pc.close();
     }
+    peers.clear();
     audioStarted = false;
   }
 
+  loadIceServers();
   window.LumadeskLink = { attach, handle, disconnect, startAudio, role };
 })();
