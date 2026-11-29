@@ -28,6 +28,7 @@ class Session:
     approved: bool
     ip: str
     controller: bool
+    display_name: str = "client"
 
 
 def load_or_create_secret(data_dir: Path) -> bytes:
@@ -56,6 +57,7 @@ def _row_to_session(row: sqlite3.Row) -> Session:
         approved=bool(row["approved"]),
         ip=row["ip"] or "",
         controller=bool(row["controller"]),
+        display_name=row["display_name"] or "client",
     )
 
 
@@ -73,6 +75,7 @@ class SessionManager:
         ip: str = "",
         approved: bool = False,
         controller: bool = False,
+        display_name: str = "client",
     ) -> tuple[str, Session]:
         now = self.clock()
         hours = int(self.db.get_setting("session_max_hours"))
@@ -80,15 +83,17 @@ class SessionManager:
         expires_at = now + hours * 3600
         self.db.execute(
             "INSERT INTO sessions(jti, username, created_at, last_activity, expires_at, "
-            "approved, ip, controller) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (jti, username, now, now, expires_at, int(approved), ip, int(controller)),
+            "approved, ip, controller, display_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (jti, username, now, now, expires_at, int(approved), ip, int(controller),
+             display_name),
         )
         token = jwt.encode(
             {"sub": username, "iat": int(now), "exp": int(expires_at), "jti": jti},
             self.secret,
             algorithm="HS256",
         )
-        return token, Session(jti, username, now, now, expires_at, approved, ip, controller)
+        return token, Session(jti, username, now, now, expires_at, approved, ip, controller,
+                             display_name)
 
     # --- lookup -----------------------------------------------------------
     def _expire(self, jti: str) -> None:

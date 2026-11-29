@@ -301,6 +301,8 @@ async function loadTerminalAvailability() {
     const res = await fetch("/api/session", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
+    const nameEl = document.getElementById("viewer-name");
+    if (nameEl) nameEl.textContent = `you: ${data.display_name || "client"}`;
     if (data.approved && data.can_shell && data.shell_enabled && (data.shells || []).length) {
       termToggle.hidden = false;
       termShell.innerHTML = "";

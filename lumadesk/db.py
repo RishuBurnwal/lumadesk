@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at    REAL NOT NULL,
     approved      INTEGER NOT NULL DEFAULT 0,
     ip            TEXT,
-    controller    INTEGER NOT NULL DEFAULT 0
+    controller    INTEGER NOT NULL DEFAULT 0,
+    display_name  TEXT NOT NULL DEFAULT 'client'
 );
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
@@ -53,11 +54,20 @@ class Database:
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA synchronous=NORMAL")
             self._conn.executescript(SCHEMA)
+            self._migrate()
             self._conn.commit()
         self._seed_settings()
         self._load_cache()
 
     # --- settings ---------------------------------------------------------
+    def _migrate(self) -> None:
+        """Additive migrations for databases created by an older version."""
+        columns = {row[1] for row in self._conn.execute("PRAGMA table_info(sessions)")}
+        if "display_name" not in columns:
+            self._conn.execute(
+                "ALTER TABLE sessions ADD COLUMN display_name TEXT NOT NULL DEFAULT 'client'"
+            )
+
     def _seed_settings(self) -> None:
         defaults = default_settings()
         with self._lock:

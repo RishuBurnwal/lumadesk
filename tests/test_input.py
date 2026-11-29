@@ -165,6 +165,21 @@ def test_combo_presses_in_order_and_releases_in_reverse():
                                ("release", kb.Key.tab), ("release", kb.Key.alt_l)]
 
 
+def test_combo_with_character_key_is_allowed_and_injected():
+    ctl, _, keyboard = _controller()
+    ctl.inject(input_ctl.validate_message(
+        {"type": "combo", "codes": ["ControlLeft", "c"]}), (0, 0, 10, 10))
+    from pynput import keyboard as kb
+
+    assert keyboard.events == [("press", kb.Key.ctrl_l), ("press", "c"),
+                               ("release", "c"), ("release", kb.Key.ctrl_l)]
+
+
+def test_combo_rejects_unknown_multi_character_code():
+    with pytest.raises(ValueError):
+        input_ctl.validate_message({"type": "combo", "codes": ["ControlLeft", "KeyC"]})
+
+
 # --- server-side enforcement ------------------------------------------------
 class FakeEngine:
     def __init__(self):

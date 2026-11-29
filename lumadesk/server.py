@@ -84,14 +84,17 @@ class LinkHub:
     def __init__(self) -> None:
         self._hosts: set[WebSocket] = set()
         self._viewers: dict[str, set[WebSocket]] = {}
+        self._names: dict[str, str] = {}
         self._lock = asyncio.Lock()
 
-    async def add(self, role: str, ws: WebSocket, conn_id: str = "") -> None:
+    async def add(self, role: str, ws: WebSocket, conn_id: str = "", name: str = "") -> None:
         async with self._lock:
             if role == "host":
                 self._hosts.add(ws)
             else:
                 self._viewers.setdefault(conn_id, set()).add(ws)
+                if name:
+                    self._names[conn_id] = name
 
     async def remove(self, role: str, ws: WebSocket, conn_id: str = "") -> None:
         async with self._lock:
@@ -103,12 +106,17 @@ class LinkHub:
                 conns.discard(ws)
                 if not conns:
                     self._viewers.pop(conn_id, None)
+                    self._names.pop(conn_id, None)
 
     def viewer_count(self) -> int:
         return sum(len(sockets) for sockets in self._viewers.values())
 
     def viewer_ids(self) -> list[str]:
         return sorted(self._viewers)
+
+    def viewers_info(self) -> list[dict[str, str]]:
+        return [{"id": jti, "name": self._names.get(jti, "client")}
+                for jti in self.viewer_ids()]
 
     def host_online(self) -> bool:
         return bool(self._hosts)
@@ -119,11 +127,12 @@ class LinkHub:
             with contextlib.suppress(RuntimeError):
                 await ws.send_json(payload)
 
-    async def chat(self, role: str, actor: str, text: str) -> None:
+    async def chat(self, role: str, actor: str, text: str, user: str = "") -> None:
         everyone = set(self._hosts)
         for sockets in self._viewers.values():
             everyone |= sockets
-        await self._send(everyone, {"type": "chat", "from": role, "actor": actor, "text": text})
+        await self._send(everyone, {"type": "chat", "from": role, "actor": actor,
+                                    "user": user, "text": text})
 
     async def signal(self, role: str, payload: dict, conn_id: str = "", target: str = "") -> None:
         """Relay a signalling message.
@@ -167,6 +176,7 @@ class LinkHub:
             "type": "peer",
             "viewers": self.viewer_count(),
             "viewer_ids": self.viewer_ids(),
+            "viewers_info": self.viewers_info(),
         })
         await self._send(set().union(*self._viewers.values()) if self._viewers else set(),
                          {"type": "host", "online": self.host_online()})
@@ -191,6 +201,17 @@ def validate_clipboard(message: dict) -> str:
     if len(text) > LinkHub.MAX_CLIPBOARD:
         raise ValueError("clipboard text is too large")
     return text
+
+
+MAX_DISPLAY_NAME = 40
+
+
+def clean_display_name(value: object) -> str:
+    """A viewer-chosen label the host sees; never trusted as HTML, capped and printable."""
+    if not isinstance(value, str):
+        return "client"
+    text = "".join(ch for ch in value if ch.isprintable()).strip()
+    return text[:MAX_DISPLAY_NAME] or "client"
 
 
 def validate_rtc(message: dict) -> dict:
@@ -306,6 +327,7 @@ class LoginBody(BaseModel):
     username: str
     password: str
     next: str = "/"
+    display_name: str = ""
 
 
 class UserBody(BaseModel):
@@ -413,7 +435,8 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             raise HTTPException(status_code=401, detail="invalid credentials")
         approved = _approved_by_default(ctx)
         token, session = ctx.sessions.create(
-            user.username, ip=ip, approved=approved, controller=user.can_control and approved
+            user.username, ip=ip, approved=approved, controller=user.can_control and approved,
+            display_name=clean_display_name(body.display_name),
         )
         ctx.db.audit("login_ok", actor=user.username, detail=ip)
         response = JSONResponse(
@@ -450,6 +473,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
         shell_enabled = bool(int(ctx.db.get_setting("shell_enabled")))
         return JSONResponse({
             "username": username,
+            "display_name": session.display_name,
             "approved": session.approved,
             "controller": session.controller,
             "can_shell": bool(user.can_shell) if user is not None else False,
@@ -537,7 +561,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                     "type": "no_capture",
                     "message": "screen sharing is not available on this platform",
                 })
-            await link.add("viewer", websocket, session.jti)
+            await link.add("viewer", websocket, session.jti, session.display_name)
             await link.presence()
             shell: dict[str, terminal.TerminalSession | None] = {"session": None}
             rate_start = time.monotonic()
@@ -569,8 +593,8 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 elif kind in ("mouse", "wheel", "key", "combo"):
                     await _handle_input(ctx, websocket, session, message)
                 elif kind in ("chat", "rtc", "clipboard"):
-                    await _handle_link(ctx, websocket, "viewer", session.username, message,
-                                       conn_id=session.jti)
+                    await _handle_link(ctx, websocket, "viewer", session.display_name, message,
+                                       conn_id=session.jti, user=session.username)
                 elif kind == "shell_open":
                     await _shell_open(ctx, websocket, session, message, shell)
                 elif kind == "shell_input":
@@ -637,7 +661,7 @@ async def _handle_input(
 
 async def _handle_link(
     ctx: AppContext, ws: WebSocket, role: str, actor: str, message: dict, conn_id: str = "",
-    target: str = "",
+    target: str = "", user: str = "",
 ) -> None:
     """Relay chat text and WebRTC signalling; both sides only ever see validated data."""
     if ctx.link is None:
@@ -649,7 +673,7 @@ async def _handle_link(
         except ValueError as exc:
             await ws.send_json({"type": "rejected", "reason": "chat", "detail": str(exc)})
             return
-        await ctx.link.chat(role, actor, text)
+        await ctx.link.chat(role, actor, text, user=user)
         return
     if message.get("type") == "clipboard":
         try:
@@ -992,6 +1016,7 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
             sessions.append({
                 "jti": s.jti,
                 "username": s.username,
+                "display_name": s.display_name,
                 "ip": s.ip,
                 "approved": s.approved,
                 "controller": s.controller,

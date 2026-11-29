@@ -80,8 +80,8 @@ def test_chat_and_offers_reach_the_host_console(apps):
             assert peer["viewers"] == 1
             viewer.send_text(json.dumps({"type": "chat", "text": " hello host "}))
             chat = _next_json(host, "chat")
-            assert chat == {"type": "chat", "from": "viewer", "actor": "alice",
-                            "text": "hello host"}
+            assert chat == {"type": "chat", "from": "viewer", "actor": "client",
+                            "user": "alice", "text": "hello host"}
             assert _next_json(viewer, "chat")["text"] == "hello host"
 
             viewer.send_text(json.dumps({"type": "rtc", "kind": "offer", "sdp": "v=0 offer"}))

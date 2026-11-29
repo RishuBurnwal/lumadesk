@@ -15,6 +15,7 @@ form.addEventListener("submit", async (event) => {
       body: JSON.stringify({
         username: document.getElementById("username").value,
         password: document.getElementById("password").value,
+        display_name: document.getElementById("display_name").value,
         next: nextPath,
       }),
     });

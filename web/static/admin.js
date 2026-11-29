@@ -168,6 +168,7 @@ async function loadSessions() {
     const row = document.createElement("tr");
     if (!session.approved) row.classList.add("pending-row");
     const cells = [
+      session.display_name || "client",
       session.username,
       session.ip || "-",
       session.approved ? "yes" : "pending",
@@ -266,7 +267,10 @@ function connectHostLink() {
     if (window.LumadeskLink) window.LumadeskLink.handle(message);
     if (window.LumadeskTransfer && window.LumadeskTransfer.handle(message)) return;
     if (message.type === "peer" && linkState) {
-      linkState.textContent = message.viewers > 0 ? "viewer connected" : "waiting for viewer";
+      const names = (message.viewers_info || []).map((v) => v.name || "client");
+      linkState.textContent = names.length
+        ? `viewer(s): ${names.join(", ")}`
+        : "waiting for viewer";
     }
   });
   socket.addEventListener("close", () => {

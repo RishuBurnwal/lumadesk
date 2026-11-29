@@ -123,8 +123,13 @@ def validate_message(message: dict[str, Any]) -> Action:
         if not isinstance(codes, list) or not (1 <= len(codes) <= MAX_COMBO):
             raise ValueError("combo needs 1..4 codes")
         for code in codes:
-            if not isinstance(code, str) or code not in SPECIAL_KEYS:
+            if not isinstance(code, str):
                 raise ValueError(f"combo code not allowed: {code!r}")
+            if code in SPECIAL_KEYS:
+                continue
+            if len(code) == 1 and code.isprintable():
+                continue  # a plain character such as c for Ctrl+C
+            raise ValueError(f"combo code not allowed: {code!r}")
         return Action("combo", codes=tuple(codes))
     raise ValueError(f"unknown input type {kind!r}")
 
@@ -149,7 +154,9 @@ class InputController:
     def _key_object(code: str):
         from pynput import keyboard as kb
 
-        return getattr(kb.Key, SPECIAL_KEYS[code])
+        if code in SPECIAL_KEYS:
+            return getattr(kb.Key, SPECIAL_KEYS[code])
+        return code  # a single printable character used inside a combo
 
     def inject(self, action: Action, monitor: tuple[int, int, int, int]) -> None:
         mouse, keyboard = self._ensure()
