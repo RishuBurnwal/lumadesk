@@ -1,0 +1,23 @@
+$ .venv\Scripts\python.exe main.py --help
+usage: lumadesk [-h] [--port PORT] [--host HOST]
+                [--tunnel {none,ngrok,cloudflared}] [--data-dir DATA_DIR]
+                [--version]
+
+Lumadesk - lightweight open-source remote support. Starts a public viewer
+listener and a local-only admin listener.
+
+options:
+  -h, --help            show this help message and exit
+  --port PORT           public listener port (default: 8765; 0 = pick the next
+                        free port)
+  --host HOST           public listener bind address (default: 0.0.0.0)
+  --tunnel {none,ngrok,cloudflared}
+                        public tunnel provider to use (default: none)
+  --data-dir DATA_DIR   state directory (default: ~/.lumadesk)
+  --version             show program's version number and exit
+
+$ .venv\Scripts\python.exe main.py --version
+lumadesk 0.1.0
+
+$ .venv\Scripts\ruff.exe check .
+All checks passed!
