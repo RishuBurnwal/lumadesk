@@ -90,6 +90,7 @@ async def run(args: argparse.Namespace) -> int:
             public_port=public_port,
             admin_port=admin_port,
             hub=server.SessionHub(),
+            engine=engine,
         )
         pub_app = server.create_public_app(ctx)
         adm_app = server.create_admin_app(ctx)

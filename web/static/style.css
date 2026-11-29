@@ -26,6 +26,7 @@ button:hover { background: #2f6fd6; }
 button:disabled { opacity: .55; cursor: default; }
 .error { color: #f87171; font-size: 13px; min-height: 18px; margin: 10px 0 0; }
 .status { color: #9aa3b2; font-size: 13px; margin-top: 10px; }
+.muted-inline { color: #6b7484; font-size: 13px; }
 .toolbar {
   display: flex; align-items: center; justify-content: space-between;
   padding: 8px 14px; background: #171a21; border-bottom: 1px solid #232936;

@@ -99,6 +99,7 @@ class Frame:
     cursor: tuple[int, int]  # physical screen coordinates
     seq: int
     ts: float
+    quality: int = DEFAULT_QUALITY
 
     def header(self) -> dict[str, Any]:
         left, top, mw, mh = self.monitor
@@ -111,6 +112,8 @@ class Frame:
             "mh": mh,
             "monitor": [left, top, mw, mh],
             "cursor": [self.cursor[0] - left, self.cursor[1] - top],
+            "q": self.quality,
+            "kb": round(len(self.jpeg) / 1024, 1),
             "ts": round(self.ts, 3),
         }
 
@@ -212,6 +215,11 @@ class CaptureEngine:
         """0 -> the thread sleeps instead of grabbing (D12)."""
         with self._lock:
             self._viewers = max(0, count)
+
+    @property
+    def viewers(self) -> int:
+        with self._lock:
+            return self._viewers
 
     def latest(self) -> Frame | None:
         with self._lock:
@@ -328,12 +336,8 @@ class CaptureEngine:
         if (new_w, new_h) != (width, height):
             image = image.resize((new_w, new_h), Image.Resampling.BILINEAR)
         buffer = io.BytesIO()
-        image.save(
-            buffer,
-            format="JPEG",
-            quality=int(settings.get("jpeg_quality", DEFAULT_QUALITY)),
-            optimize=False,
-        )
+        quality = int(settings.get("jpeg_quality", DEFAULT_QUALITY))
+        image.save(buffer, format="JPEG", quality=quality, optimize=False)
         self._seq += 1
         frame = Frame(
             jpeg=buffer.getvalue(),
@@ -343,6 +347,7 @@ class CaptureEngine:
             cursor=self._cursor(),
             seq=self._seq,
             ts=time.time(),
+            quality=quality,
         )
         self._last_encode_ms = (time.perf_counter() - started) * 1000
         return frame

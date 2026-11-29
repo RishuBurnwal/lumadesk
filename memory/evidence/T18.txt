@@ -1,0 +1,27 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 11 items
+
+tests\test_streaming.py ....                                             [ 36%]
+tests\test_capture.py .......                                            [100%]
+
+============================== warnings summary ===============================
+tests\test_streaming.py:9
+  C:\Users\rishu\Desktop\Remote control\tests\test_streaming.py:9: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 11 passed, 1 warning in 5.05s ========================
+===RUFF=== 
+All checks passed!
+===REAL-BROWSER=== 
+[lumadesk] created first admin 'alice' from environment variables
+redirected to: http://127.0.0.1:18850/login?next=/
+conn state: streaming
+stream stats: · 1280x720 · q60 · 6.3 fps · 55.9 KB
+canvas: {'w': 1280, 'h': 720, 'sum': 679712, 'nonBlack': 925}
+screenshot saved: memory/evidence/T18-viewer.png
+console: clean

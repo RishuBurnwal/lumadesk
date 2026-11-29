@@ -75,6 +75,7 @@ class AppContext:
     admin_port: int
     secure_cookie: bool = False
     hub: SessionHub | None = None  # shared with the admin app so revoke can close sockets
+    engine: object | None = None  # capture.CaptureEngine when this platform can stream
 
 
 # --- request helpers (D2, D7) ---------------------------------------------
@@ -201,6 +202,8 @@ def _apply_security_headers(response: Response) -> Response:
 def create_public_app(ctx: AppContext) -> FastAPI:
     hub = ctx.hub if ctx.hub is not None else SessionHub()
     ctx.hub = hub
+    viewer_count = 0
+    viewer_lock = asyncio.Lock()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -274,6 +277,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
+        nonlocal viewer_count
         token = websocket.cookies.get(COOKIE_NAME)
         session = ctx.sessions.verify(token) if token else None
         origin = websocket.headers.get("origin", "")
@@ -283,11 +287,31 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             await websocket.close(code=1008)
             return
         await websocket.accept()
+        max_viewers = int(ctx.db.get_setting("max_viewers"))
+        async with viewer_lock:
+            if viewer_count >= max_viewers:
+                await websocket.send_json(
+                    {"type": "full", "message": f"only {max_viewers} viewer(s) allowed"}
+                )
+                await websocket.close(code=1013)
+                return
+            viewer_count += 1
+            if ctx.engine is not None:
+                ctx.engine.set_viewers(viewer_count)
+
         await hub.add(session.jti, websocket)
         watcher = asyncio.create_task(_watch_expiry(ctx, hub, websocket, token, session.jti))
-        # Streaming/input handling is added in T17-T19.
-        await websocket.send_json({"type": "hello", "jti": session.jti})
+        pump = (
+            asyncio.create_task(_pump_frames(ctx, websocket))
+            if ctx.engine is not None else None
+        )
         try:
+            await websocket.send_json({"type": "hello", "jti": session.jti})
+            if ctx.engine is None:
+                await websocket.send_json({
+                    "type": "no_capture",
+                    "message": "screen sharing is not available on this platform",
+                })
             while True:
                 raw = await websocket.receive_text()
                 try:
@@ -303,12 +327,30 @@ def create_public_app(ctx: AppContext) -> FastAPI:
         except (RuntimeError, WebSocketDisconnect):
             pass
         finally:
-            watcher.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await watcher
+            for task in (watcher, pump):
+                if task is not None:
+                    task.cancel()
+                    with contextlib.suppress(asyncio.CancelledError):
+                        await task
             await hub.remove(session.jti, websocket)
+            async with viewer_lock:
+                viewer_count -= 1
+                if ctx.engine is not None:
+                    ctx.engine.set_viewers(viewer_count)
 
     return app
+
+
+async def _pump_frames(ctx: AppContext, ws: WebSocket) -> None:
+    """Send every new frame as header JSON + binary JPEG; latest frame wins."""
+    last_seq = -1
+    while True:
+        frame = ctx.engine.latest() if ctx.engine is not None else None
+        if frame is not None and frame.seq != last_seq:
+            last_seq = frame.seq
+            await ws.send_json(frame.header())
+            await ws.send_bytes(frame.jpeg)
+        await asyncio.sleep(0.02)
 
 
 async def _watch_expiry(

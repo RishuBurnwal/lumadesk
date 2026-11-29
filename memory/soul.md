@@ -4,11 +4,14 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T17 — capture thread + encoder (2026-11-29). 7 tests; 30 s run 5.7 fps, encode 50 ms, CPU ~40%,
-idle CPU 0-1.6% (grab 55 ms + resize 32 ms dominate on this RDP-like session).
+T18 — live viewer (2026-11-29). 4 streaming tests + real Chromium screenshot at 6-8 fps, q60.
 
 ## Next task
-T18 — viewer page: canvas rendering, cursor overlay, stats, "Still there?" modal.
+T19 — input (mouse/keyboard/scroll), server-side schema validation, view_only enforcement.
+
+## Proven commands / tools
+- Playwright 1.65 + bundled Chromium work in this venv: real browser screenshots for T18/T20/T23.
+  Run headless with CSP-safe waits (no wait_for_function; CSP blocks eval).
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

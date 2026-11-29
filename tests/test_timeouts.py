@@ -13,6 +13,15 @@ from starlette.websockets import WebSocketDisconnect
 WS_HEADERS = {"origin": "http://testserver"}
 
 
+def _next_of(ws, kind: str, limit: int = 10):
+    """Skip unrelated notices (hello/no_capture) until the wanted message arrives."""
+    for _ in range(limit):
+        message = ws.receive_json()
+        if message["type"] == kind:
+            return message
+    raise AssertionError(f"never saw {kind}")
+
+
 @pytest.fixture()
 def ctx(tmp_path):
     db = open_db(tmp_path / "data")
@@ -61,8 +70,7 @@ def test_warning_arrives_before_expiry(ctx, make_client):
         "/ws", headers={**WS_HEADERS, "cookie": f"rl_session={token}"}
     ) as ws:
         assert ws.receive_json()["type"] == "hello"
-        msg = ws.receive_json()
-        assert msg["type"] == "expiring"
+        msg = _next_of(ws, "expiring")
         assert 0 <= msg["seconds"] <= 9
 
 
@@ -92,7 +100,7 @@ def test_ping_does_not_extend_idle(ctx, make_client):
         ws.receive_json()
         time.sleep(0.05)
         ws.send_text('{"type":"ping"}')
-        assert ws.receive_json()["type"] == "pong"
+        assert _next_of(ws, "pong")
     assert _last_activity(ctx.db, session.jti) == before
 
 
@@ -106,7 +114,7 @@ def test_still_here_extends_idle(ctx, make_client):
         ws.receive_json()
         time.sleep(0.05)
         ws.send_text('{"type":"still_here"}')
-        assert ws.receive_json()["type"] == "pong"
+        assert _next_of(ws, "pong")
     assert _last_activity(ctx.db, session.jti) > before
 
 

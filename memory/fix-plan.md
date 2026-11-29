@@ -166,3 +166,18 @@
     not reachable here; adaptive scale settles at ~0.44 (5.7 fps). Documented, not a code bug.
 - (e) Evidence T17.txt + T17-frame.jpg: 30 s active (169 frames, 5.69 fps, encode 49.5 ms, CPU ~40%),
   5 s idle (0 frames, CPU 0-1.6%), Wayland/headless/macOS notice text.
+
+## T18
+- (a) Approach: per-socket pump polls engine.latest() every 20 ms and sends header JSON + binary JPEG
+      only when seq advances (latest-wins, no queue build-up). Viewer draws to canvas and overlays the
+      cursor from the header; fps/q/KB shown in the toolbar.
+- (b) Alternative: pushing from the capture thread via call_soon_threadsafe — rejected, the 20 ms
+      poll is simpler and naturally coalesces frames for slow clients.
+- (c) New: tests/test_streaming.py; rewrote web/static/viewer.js + viewer.html; Frame header now
+      carries q and kb; engine exposes viewers.
+- (d) Doubts: viewer limit enforced before accept (close 1013); viewer count decremented in finally and
+      pushed to engine.set_viewers, so capture stops when the last viewer leaves.
+  - Existing timeout tests had to skip the new no_capture notice (helper _next_of).
+  - CSP blocks Playwright wait_for_function (eval); polls text instead. State label "streaming" is set
+    on the first drawn frame.
+- (e) Real Chromium proof: memory/evidence/T18-viewer.png (1280x720, q60, 6-8 fps, cursor overlay).
