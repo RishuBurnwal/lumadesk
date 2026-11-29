@@ -35,7 +35,7 @@ PHASE B — CORE
 [x] T10 Auth core (D3,D4): hasher in threadpool + semaphore, dummy-hash for unknown user,
         progressive delay, global cap. ACCEPT: tests incl. 50 parallel logins do not freeze a
         concurrent /healthz (measured latency recorded).
-[ ] T11 Sessions + JWT (D5,D6): create/verify/revoke, idle + absolute expiry, sweeper, "Still
+[x] T11 Sessions + JWT (D5,D6): create/verify/revoke, idle + absolute expiry, sweeper, "Still
         there?" event. ACCEPT: tests with a fake clock for idle expiry, absolute expiry, revoke,
         tampered token, expired token, alg=none, valid JWT with deleted row.
 [ ] T12 Server skeleton (D1,D2,D7,D8,D9): public app + admin app on two listeners, security

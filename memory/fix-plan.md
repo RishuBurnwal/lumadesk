@@ -81,3 +81,11 @@
 - (d) Could be wrong: semaphore shared across event loops (tests use asyncio.run repeatedly).
       It is created lazily and asyncio.Semaphore binds the loop at await time in 3.12; proven by
       the 7 passing tests. Measured: max loop gap 24 ms during 50 parallel logins.
+
+## T11
+- (a) Approach: sessions.py SessionManager owns JWT + sessions table; clock injectable.
+- (b) Alternative: store sessions only in memory — rejected, survives restart and is auditable (D5).
+- (c) New files: lumadesk/sessions.py, tests/test_sessions.py.
+- (d) Bug found: PyJWT validated `exp` against the real wall clock, so a fake-clock token looked
+      expired. Fix: decode with verify_exp=False and enforce exp against the manager clock.
+      Re-test: 16/16 pass.

@@ -4,10 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T10 — auth core (2026-11-29). 50 parallel logins wall 1.15s, event-loop max gap 24.4ms.
+T11 — sessions + JWT (2026-11-29). 16 tests pass (fake clock).
 
 ## Next task
-T11 — sessions + JWT.
+T12 — server skeleton (two listeners, headers, Host/Origin checks).
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).
