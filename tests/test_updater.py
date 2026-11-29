@@ -64,6 +64,20 @@ def test_compare_detects_added_same_and_changed(tmp_path):
     assert result.total_changes == 2
 
 
+def test_compare_ignores_crlf_checkout_differences(tmp_path):
+    (tmp_path / "main.py").write_bytes(b"line one\r\nline two\r\n")
+    result = updater.compare(tmp_path, {"main.py": b"line one\nline two\n"})
+    assert result.total_changes == 0
+    assert result.unchanged == 1
+
+
+def test_compare_still_sees_real_binary_changes(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "shot.png").write_bytes(b"\x89PNG\r\n\x00local")
+    result = updater.compare(tmp_path, {"docs/shot.png": b"\x89PNG\r\n\x00remote"})
+    assert result.changed == ["docs/shot.png"]
+
+
 def test_apply_writes_selected_files_and_refuses_escape(tmp_path):
     files = {"main.py": b"new", "lumadesk/x.py": b"x"}
     written = updater.apply(tmp_path, files, ["main.py", "../evil.txt"])

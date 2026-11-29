@@ -114,6 +114,13 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _canonical(data: bytes) -> bytes:
+    """Text compares equal across LF/CRLF checkouts; binaries stay byte-exact."""
+    if b"\x00" in data[:8192]:
+        return data
+    return data.replace(b"\r\n", b"\n")
+
+
 def compare(root: Path | str, files: dict[str, bytes]) -> CompareResult:
     root = Path(root)
     result = CompareResult()
@@ -127,7 +134,7 @@ def compare(root: Path | str, files: dict[str, bytes]) -> CompareResult:
         except OSError:
             result.changed.append(name)
             continue
-        if _sha256(current) == _sha256(data):
+        if _sha256(_canonical(current)) == _sha256(_canonical(data)):
             result.unchanged += 1
         else:
             result.changed.append(name)
