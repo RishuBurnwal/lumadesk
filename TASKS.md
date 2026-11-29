@@ -150,3 +150,11 @@ PHASE E — v0.2.0 (TREE MENU, NAMES, CLEAN PUBLISH)
 [x] T35 Clean publish: default main = product files only (47 files, no tests/memory/CI/data),
         v0.2.0 tag, development tree on feat/initial-release. ACCEPT: origin/main tree check and
         memory/evidence/publish-v020.txt.
+[x] T36 v0.2.1 phone input: viewer auto-detects pointer/keyboard. Real pointer = exact mouse;
+        touch = trackpad (drag moves relatively, tap clicks, long-press/two-finger tap right-click,
+        two-finger drag scrolls); phone keyboard opens on tap and sends chars/Backspace/Enter/arrows;
+        desktop keeps the physical keyboard. Overrides (auto/mouse/trackpad, auto/phone/physical)
+        are remembered. Server validates `move_rel` and clamps it; wheel direction fixed.
+        ACCEPT: tests/test_input.py additions, 264 tests pass, and
+        memory/evidence/mobile-input.txt — 13/13 PASS with a Pixel-class touch profile plus a
+        desktop mouse/keyboard run. Published as v0.2.1 (product-only main, tag + release).
