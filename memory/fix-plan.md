@@ -54,3 +54,13 @@
 - (c) New files: lumadesk/netinfo.py, tests/test_netinfo.py. Banner (T09) will consume it.
 - (d) Could be wrong: missing real adapter naming variants. Test caught "VirtualBox Host-Only" ->
       added `virtualbox` to the virtual-adapter regex.
+
+## T08
+- (a) Approach: tunnels.py with injectable `fetch` (ngrok API) and injectable Popen/sleep, so unit
+      tests need no network; cloudflared hostname parsed from log lines (only viable source without
+      installing it, per D20).
+- (b) Alternative: pyngrok library — rejected, it is an extra dependency; plain urllib is enough.
+- (c) New files: lumadesk/tunnels.py, tests/test_tunnels.py.
+- (d) Could be wrong: ngrok API shape. Verified against the real ngrok 3.39.13 failure log; the API
+      returned nothing because no credential, so port-match logic is covered only by mocks
+      (MANUAL-PENDING M1).

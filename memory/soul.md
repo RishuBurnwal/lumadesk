@@ -4,10 +4,11 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T07 — netinfo (2026-11-29). Real collect: Wi-Fi 10.119.88.73 primary.
+T08 — tunnels (2026-11-29). Unit tests pass; real ngrok blocked by missing credential (M1),
+cloudflared not installed (M2).
 
 ## Next task
-T08 — tunnels (ngrok/cloudflared detection).
+T09 — startup banner.
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

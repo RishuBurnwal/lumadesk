@@ -1,0 +1,22 @@
+$ .venv\Scripts\python.exe -m pytest tests\test_tunnels.py -v
+(9 passed)
+
+$ .venv\Scripts\ruff.exe check .
+All checks passed!
+
+$ ngrok config check
+Valid configuration file at C:\Users\rishu\AppData\Local\ngrok\ngrok.yml
+$ ngrok version
+ngrok version 3.39.13 / pyngrok version 7.2.0
+
+--- real ngrok start attempt (port 8799, log level info) ---
+lvl=info msg="starting web service" obj=web addr=127.0.0.1:4040
+lvl=eror msg="failed to reconnect session" err="authentication failed: This ngrok session is
+  not authenticated. ngrok requires an account and a valid credential to start a session.
+  ERR_NGROK_4018"
+=> start_ngrok() returned None. Real tunnel cannot be proven without an ngrok account
+   credential. MANUAL-PENDING (see memory/needs-user.md).
+
+--- cloudflared ---
+shutil.which("cloudflared") -> None (NOT INSTALLED)
+=> start_cloudflared / log parsing covered by unit tests; real run MANUAL-PENDING.

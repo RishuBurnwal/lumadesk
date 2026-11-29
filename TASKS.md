@@ -27,7 +27,7 @@ PHASE B — CORE
         Argon2id hash (starts with $argon2id$), no plaintext anywhere (grep proof).
 [x] T07 netinfo (D19) as pure functions + tests with a fake interface dict (docker/vbox/wsl
         filtered, primary chosen). ACCEPT: tests pass.
-[ ] T08 tunnels (D20): ngrok detection with mocked HTTP (port match, 4041 case, no tunnel case),
+[x] T08 tunnels (D20): ngrok detection with mocked HTTP (port match, 4041 case, no tunnel case),
         optional child start. ACCEPT: tests pass; real ngrok check if installed else MANUAL-PENDING.
 [ ] T09 Startup banner: Local / Network / Tunnel lines, "not available" hints, HTTP/HTTPS warning,
         admin line shown separately, firewall self-check result. ACCEPT: screenshot or raw console
