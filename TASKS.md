@@ -32,7 +32,7 @@ PHASE B — CORE
 [x] T09 Startup banner: Local / Network / Tunnel lines, "not available" hints, HTTP/HTTPS warning,
         admin line shown separately, firewall self-check result. ACCEPT: screenshot or raw console
         capture in memory/evidence/.
-[ ] T10 Auth core (D3,D4): hasher in threadpool + semaphore, dummy-hash for unknown user,
+[x] T10 Auth core (D3,D4): hasher in threadpool + semaphore, dummy-hash for unknown user,
         progressive delay, global cap. ACCEPT: tests incl. 50 parallel logins do not freeze a
         concurrent /healthz (measured latency recorded).
 [ ] T11 Sessions + JWT (D5,D6): create/verify/revoke, idle + absolute expiry, sweeper, "Still

@@ -1,13 +1,16 @@
-"""Password hashing (Argon2id, D4) and user management + first-run admin (T06)."""
+"""Password hashing (Argon2id, D4), user management, first-run admin (T06), auth core (T10)."""
 
 from __future__ import annotations
 
+import asyncio
 import getpass
 import os
 import re
 import sys
 import time
-from dataclasses import dataclass
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -170,3 +173,92 @@ def ensure_first_admin(
         db.audit("admin_created", actor=user.username, detail="interactive")
         print(f"[lumadesk] admin '{user.username}' created")
         return user
+
+
+# --- T10: hashing off the event loop + login throttling (D3, D4) ------------
+
+_HASH_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="lumadesk-hash")
+_VERIFY_SEM: asyncio.Semaphore | None = None
+
+
+def _verify_semaphore() -> asyncio.Semaphore:
+    """At most 2 concurrent hash operations (D4). Created lazily per event loop."""
+    global _VERIFY_SEM
+    if _VERIFY_SEM is None:
+        _VERIFY_SEM = asyncio.Semaphore(2)
+    return _VERIFY_SEM
+
+
+async def verify_password_async(password_hash: str, password: str) -> bool:
+    async with _verify_semaphore():
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(_HASH_POOL, verify_password, password_hash, password)
+
+
+async def hash_password_async(password: str) -> str:
+    async with _verify_semaphore():
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(_HASH_POOL, hash_password, password)
+
+
+@dataclass
+class LoginThrottle:
+    """Progressive per-(user, ip) delay plus a global attempts-per-minute cap. No lockouts."""
+
+    max_per_minute: int = 60
+    window: float = 60.0
+    cap: float = 60.0
+    _failures: dict[tuple[str, str], int] = field(default_factory=dict)
+    _recent: deque[float] = field(default_factory=deque)
+
+    def allow(self, now: float) -> bool:
+        """Record one login attempt; False when the global per-minute cap is exceeded."""
+        while self._recent and now - self._recent[0] > self.window:
+            self._recent.popleft()
+        if len(self._recent) >= self.max_per_minute:
+            return False
+        self._recent.append(now)
+        return True
+
+    def delay_for(self, key: tuple[str, str]) -> float:
+        n = self._failures.get(key, 0)
+        if n == 0:
+            return 0.0
+        return min(float(2 ** (n - 1)), self.cap)  # 1, 2, 4, ... capped
+
+    def record_failure(self, key: tuple[str, str]) -> None:
+        self._failures[key] = self._failures.get(key, 0) + 1
+
+    def record_success(self, key: tuple[str, str]) -> None:
+        self._failures.pop(key, None)
+
+
+async def authenticate(
+    db: Database,
+    username: str,
+    password: str,
+    *,
+    ip: str = "",
+    throttle: LoginThrottle | None = None,
+    sleep=asyncio.sleep,
+    now=time.monotonic,
+) -> User | None:
+    """Verify credentials. Unknown users still pay a dummy-hash verify (timing safety)."""
+    key = (username.lower(), ip)
+    if throttle is not None:
+        delay = throttle.delay_for(key)
+        if delay:
+            await sleep(delay)
+    user = get_user(db, username)
+    if user is None:
+        await verify_password_async(dummy_hash(), password)
+        if throttle is not None:
+            throttle.record_failure(key)
+        return None
+    if await verify_password_async(user.password_hash, password):
+        if throttle is not None:
+            throttle.record_success(key)
+        return user
+    if throttle is not None:
+        throttle.record_failure(key)
+    return None

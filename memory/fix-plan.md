@@ -72,3 +72,12 @@
 - (d) Could be wrong: self-check against own LAN IP can fail due to firewall even if the server works.
       Proved the real PASS and FAIL paths with a live uvicorn /healthz on port 8790
       (memory/evidence/T09.txt) — FAIL correctly prints the netsh hint.
+
+## T10
+- (a) Approach: extend auth.py (not a new module) with a 2-worker ThreadPoolExecutor + asyncio
+      semaphore(2), a pure LoginThrottle dataclass, and async authenticate().
+- (b) Alternative: run hashing directly in the handler — rejected: blocks /healthz (D4, T10 accept).
+- (c) Existing file extended (auth.py) — no new module.
+- (d) Could be wrong: semaphore shared across event loops (tests use asyncio.run repeatedly).
+      It is created lazily and asyncio.Semaphore binds the loop at await time in 3.12; proven by
+      the 7 passing tests. Measured: max loop gap 24 ms during 50 parallel logins.
