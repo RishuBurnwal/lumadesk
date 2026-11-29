@@ -1,0 +1,20 @@
+C:\Users\rishu\Desktop\Remote control\memory\scratch\import_smoke.py:16: DeprecationWarning: Accessing argon2.__version__ is deprecated and will be removed in a future release. Use importlib.metadata directly to query for argon2-cffi's packaging metadata.
+  ver = getattr(mod, "__version__", "?")
+OK   fastapi      0.165.0
+OK   uvicorn      0.55.0
+OK   websockets   17.4
+OK   mss          10.2.0
+OK   PIL          13.0.0
+OK   pynput       ?
+OK   argon2       25.1.0
+OK   jwt          2.15.1
+OK   psutil       7.2.2
+OK   pytest       9.2.0
+OK   httpx        0.29.0
+OK   ruff         ?
+OK   bandit       1.9.4
+OK   winpty       (windows only)
+
+python  : 3.12.10 C:\Users\rishu\Desktop\Remote control\.venv\Scripts\python.exe
+platform: Windows-11-10.0.26300-SP0
+RESULT  : PASS
