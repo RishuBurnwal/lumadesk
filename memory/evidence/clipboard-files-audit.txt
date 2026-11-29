@@ -1,0 +1,36 @@
+Clipboard + file transfer audit — 2026-11-29
+
+Live run: host console (admin page) and one viewer, Chromium, fresh data dir, unattended approval,
+real capture stream running, clipboard permissions granted.
+
+[PASS] viewer clipboard reaches the host
+       viewer wrote "hello-from-viewer" to its clipboard, clicked "Share my clipboard",
+       the host's clipboard box showed exactly that text.
+[PASS] host clipboard reaches the viewer
+       host wrote "hello-from-host", clicked "Share my clipboard", the viewer's box updated.
+[PASS] host file list shows the viewer's upload (viewer-upload.txt)
+[PASS] viewer does not list its own outgoing file
+[PASS] host can download the viewer's file and it matches byte-for-byte
+[PASS] viewer file list shows the host's upload (host-upload.txt)
+[PASS] no page errors
+
+How it works
+- Clipboard: a "clipboard" WebSocket message relayed by the server (viewer -> host console, host ->
+  one/all viewers). MAX_CLIPBOARD = 200k characters. The browser clipboard API needs a secure
+  context, so the buttons disable themselves with a note on plain http (files still work). An
+  "auto-sync" checkbox polls the local clipboard every 2 s and shares changes.
+- Files: uploaded over HTTP (not the live WebSocket) as a raw body with X-File-Name, so a large
+  file never blocks the stream. Capped at 50 MB; each transfer stores a SHA256 and is kept in one
+  directory per transfer (data/transfers/<id>/data + meta.json). Directions are isolated: the host
+  only lists downloads sent by viewers, and each viewer only lists files sent by the host.
+  Admin uploads require the X-RL-Admin header (the same CSRF guard as every admin mutation).
+
+Tests: tests/test_transfers.py (10 checks) — clipboard both ways, non-string clipboard rejected,
+viewer upload -> host download with sha256 and name sanitising, direction isolation both ways,
+auth required on every endpoint, bad/unsafe transfer ids are 404, over-cap upload is 413 and leaves
+nothing on disk, stored meta sha256 matches the bytes.
+
+Limits
+- One file at a time per click; no folder uploads, no resume.
+- Transfers pass through the server (they live under the data dir until pruned by the operator).
+- Clipboard sync is text only (no images/files), and the browser may re-prompt for permission.

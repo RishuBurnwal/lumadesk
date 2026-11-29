@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import csv
+import hashlib
 import io
 import ipaddress
 import json
+import shutil
 import socket
 import time
 from collections.abc import AsyncIterator
@@ -22,7 +24,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.websockets import WebSocketDisconnect
 
-from . import auth, input_ctl, rtc, terminal
+from . import auth, input_ctl, rtc, terminal, transfers
 from .config import SETTINGS_SPEC
 from .db import Database
 from .sessions import Session, SessionManager
@@ -77,6 +79,7 @@ class LinkHub:
     MAX_TEXT = 2000
     MAX_SDP = 200_000
     MAX_CANDIDATE = 4000
+    MAX_CLIPBOARD = 200_000
 
     def __init__(self) -> None:
         self._hosts: set[WebSocket] = set()
@@ -141,6 +144,20 @@ class LinkHub:
             everyone |= sockets
         await self._send(everyone, payload)
 
+    async def clipboard(self, role: str, text: str, conn_id: str = "", target: str = "") -> None:
+        """Relay clipboard text: viewer -> host console, or host -> one/all viewers."""
+        if role == "viewer":
+            await self._send(self._hosts, {"type": "clipboard", "from": conn_id, "text": text})
+            return
+        payload = {"type": "clipboard", "from": "host", "text": text}
+        if target and target in self._viewers:
+            await self._send(self._viewers[target], payload)
+            return
+        everyone: set[WebSocket] = set()
+        for sockets in self._viewers.values():
+            everyone |= sockets
+        await self._send(everyone, payload)
+
     def close_viewer(self, conn_id: str) -> None:
         """Drop the sockets of a viewer that vanished, so counts stay honest."""
         self._viewers.pop(conn_id, None)
@@ -164,6 +181,15 @@ def validate_chat(message: dict) -> str:
         raise ValueError("chat text is empty")
     if len(text) > LinkHub.MAX_TEXT:
         raise ValueError(f"chat text is longer than {LinkHub.MAX_TEXT} characters")
+    return text
+
+
+def validate_clipboard(message: dict) -> str:
+    text = message.get("text")
+    if not isinstance(text, str):
+        raise ValueError("clipboard text must be a string")
+    if len(text) > LinkHub.MAX_CLIPBOARD:
+        raise ValueError("clipboard text is too large")
     return text
 
 
@@ -431,6 +457,33 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             "shells": terminal.available_shells() if shell_enabled else [],
         })
 
+    @app.post("/api/files")
+    async def upload_file(request: Request) -> Response:
+        """A viewer sends a file to the host. Raw body + X-File-Name (no multipart dependency)."""
+        session = session_from_request(ctx, request)
+        if session is None:
+            return JSONResponse({"detail": "no session"}, status_code=401)
+        return await _store_stream(ctx, request, "viewer", session.username)
+
+    @app.get("/api/files")
+    def list_files(request: Request) -> Response:
+        session = session_from_request(ctx, request)
+        if session is None:
+            return JSONResponse({"detail": "no session"}, status_code=401)
+        return JSONResponse({"files": transfers.list_transfers(ctx.db.path.parent, "host")})
+
+    @app.get("/api/files/{transfer_id}")
+    def download_file(transfer_id: str, request: Request) -> Response:
+        session = session_from_request(ctx, request)
+        if session is None:
+            return JSONResponse({"detail": "no session"}, status_code=401)
+        found = transfers.load_transfer(ctx.db.path.parent, transfer_id, "host")
+        if found is None:
+            return JSONResponse({"detail": "not found"}, status_code=404)
+        meta, path = found
+        return FileResponse(path, filename=meta.get("name", "file"),
+                            media_type=meta.get("content_type", "application/octet-stream"))
+
     @app.get("/api/rtc-config")
     def rtc_config(request: Request) -> Response:
         """ICE servers for the audio link; only a signed-in viewer may read them (TURN creds)."""
@@ -515,7 +568,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                     paused["value"] = bool(message.get("paused"))
                 elif kind in ("mouse", "wheel", "key", "combo"):
                     await _handle_input(ctx, websocket, session, message)
-                elif kind in ("chat", "rtc"):
+                elif kind in ("chat", "rtc", "clipboard"):
                     await _handle_link(ctx, websocket, "viewer", session.username, message,
                                        conn_id=session.jti)
                 elif kind == "shell_open":
@@ -598,6 +651,14 @@ async def _handle_link(
             return
         await ctx.link.chat(role, actor, text)
         return
+    if message.get("type") == "clipboard":
+        try:
+            text = validate_clipboard(message)
+        except ValueError as exc:
+            await ws.send_json({"type": "rejected", "reason": "clipboard", "detail": str(exc)})
+            return
+        await ctx.link.clipboard(role, text, conn_id=conn_id, target=target)
+        return
     try:
         payload = validate_rtc(message)
     except ValueError as exc:
@@ -667,6 +728,53 @@ async def _shell_open(
         "shells": terminal.available_shells(),
         "note": terminal.shell_platform_note(),
     })
+
+
+async def _store_stream(
+    ctx: AppContext, request: Request, direction: str, uploader: str
+) -> Response:
+    """Save the raw request body as a transfer, capped at MAX_BYTES, with a SHA256."""
+    name = transfers.safe_name(request.headers.get("x-file-name", "file"))
+    data_dir = ctx.db.path.parent
+    transfer_id = transfers.new_id()
+    folder = transfers.transfer_dir(data_dir, transfer_id)
+    folder.mkdir(parents=True)
+    target = folder / "data"
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        with target.open("wb") as out:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                size += len(chunk)
+                if size > transfers.MAX_BYTES:
+                    raise _FileTooLarge
+                digest.update(chunk)
+                out.write(chunk)
+    except _FileTooLarge:
+        shutil.rmtree(folder, ignore_errors=True)
+        return JSONResponse({"detail": "file too large"}, status_code=413)
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    meta = {
+        "name": name,
+        "size": size,
+        "sha256": digest.hexdigest(),
+        "direction": direction,
+        "uploader": uploader,
+        "created": time.time(),
+        "content_type": request.headers.get("content-type", "application/octet-stream"),
+    }
+    transfers.write_meta(folder, meta)
+    ctx.db.audit("file_upload", actor=uploader, detail=f"{name} {size}b {direction}")
+    meta["id"] = transfer_id
+    return JSONResponse(meta)
+
+
+class _FileTooLarge(Exception):
+    pass
 
 
 async def _pump_frames(
@@ -794,7 +902,9 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
                     message = json.loads(raw)
                 except ValueError:
                     continue
-                if isinstance(message, dict) and message.get("type") in ("chat", "rtc"):
+                if isinstance(message, dict) and message.get("type") in (
+                    "chat", "rtc", "clipboard",
+                ):
                     target = message.get("to") if isinstance(message.get("to"), str) else ""
                     await _handle_link(ctx, websocket, "host", "host", message, target=target)
         except (RuntimeError, WebSocketDisconnect):
@@ -892,6 +1002,24 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
                 "active": idle_left > 0 and s.expires_at > now,
             })
         return JSONResponse({"sessions": sessions})
+
+    @app.post("/api/files")
+    async def upload_file(request: Request) -> Response:
+        """The host sends a file to the viewers. Raw body + X-File-Name."""
+        return await _store_stream(ctx, request, "host", "host")
+
+    @app.get("/api/files")
+    def list_files() -> Response:
+        return JSONResponse({"files": transfers.list_transfers(ctx.db.path.parent, "viewer")})
+
+    @app.get("/api/files/{transfer_id}")
+    def download_file(transfer_id: str) -> Response:
+        found = transfers.load_transfer(ctx.db.path.parent, transfer_id, "viewer")
+        if found is None:
+            return JSONResponse({"detail": "not found"}, status_code=404)
+        meta, path = found
+        return FileResponse(path, filename=meta.get("name", "file"),
+                            media_type=meta.get("content_type", "application/octet-stream"))
 
     @app.get("/api/stats")
     def stats() -> Response:

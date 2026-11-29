@@ -252,6 +252,7 @@ function connectHostLink() {
   const socket = new WebSocket(`${proto}//${window.location.host}/ws/host`);
   if (window.LumadeskLink) window.LumadeskLink.attach(socket);
   socket.addEventListener("open", () => {
+    if (window.LumadeskTransfer) window.LumadeskTransfer.attach(socket);
     if (linkState) linkState.textContent = "online";
   });
   socket.addEventListener("message", (event) => {
@@ -263,6 +264,7 @@ function connectHostLink() {
       return;
     }
     if (window.LumadeskLink) window.LumadeskLink.handle(message);
+    if (window.LumadeskTransfer && window.LumadeskTransfer.handle(message)) return;
     if (message.type === "peer" && linkState) {
       linkState.textContent = message.viewers > 0 ? "viewer connected" : "waiting for viewer";
     }
@@ -276,6 +278,7 @@ function connectHostLink() {
 }
 
 /* --- boot --------------------------------------------------------------- */
+if (window.LumadeskTransfer) window.LumadeskTransfer.init("host");
 connectHostLink();
 guard(async () => {
   await Promise.all([loadSettings(), loadUsers(), loadSessions(), loadAudit()]);

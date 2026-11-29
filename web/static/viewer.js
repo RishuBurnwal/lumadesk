@@ -156,6 +156,7 @@ function connect() {
     attempts = 0;
     setState("connected");
     if (window.LumadeskLink) window.LumadeskLink.attach(socket);
+    if (window.LumadeskTransfer) window.LumadeskTransfer.attach(socket);
     if (pingTimer) clearInterval(pingTimer);
     pingTimer = setInterval(() => {
       if (socket.readyState === WebSocket.OPEN) {
@@ -173,6 +174,7 @@ function connect() {
     const msg = JSON.parse(event.data);
     window.__lastMsg = msg.type;
     if (window.LumadeskLink && window.LumadeskLink.handle(msg)) return;
+    if (window.LumadeskTransfer && window.LumadeskTransfer.handle(msg)) return;
     if (msg.type === "hello") {
       setState("waiting for video stream");
     } else if (msg.type === "frame") {
@@ -360,6 +362,8 @@ if (termToggle) {
   window.addEventListener("resize", fitTerm);
   loadTerminalAvailability();
 }
+
+if (window.LumadeskTransfer) window.LumadeskTransfer.init("viewer");
 
 connect();
 

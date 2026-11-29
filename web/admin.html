@@ -29,6 +29,22 @@
     </section>
 
     <section class="panel">
+      <h2>Clipboard &amp; files</h2>
+      <span id="clipboard-note" class="muted-inline"></span>
+      <textarea id="clipboard-box" rows="3" placeholder="Text received from the viewer..."></textarea>
+      <div class="row">
+        <button id="clipboard-send" type="button">Share my clipboard</button>
+        <button id="clipboard-copy" type="button">Copy received</button>
+        <label class="inline"><input id="clipboard-auto" type="checkbox"> auto-sync</label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <input id="file-input" type="file">
+        <button id="file-send" type="button">Send to viewer</button>
+      </div>
+      <div id="file-list" class="file-list"></div>
+    </section>
+
+    <section class="panel">
       <h2>Settings</h2>
       <form id="settings-form">
         <div id="settings-fields"></div>
@@ -78,6 +94,7 @@
     </section>
   </main>
   <script src="/static/link.js" defer></script>
+  <script src="/static/transfer.js" defer></script>
   <script src="/static/admin.js" defer></script>
 </body>
 </html>

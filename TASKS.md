@@ -80,6 +80,9 @@ PHASE C — REMOTE CONTROL
         pip-audit reports no known vulnerabilities.
 [x] T25 CI matrix: .github/workflows/ci.yml runs ruff + bandit + pytest on Ubuntu/Windows/macOS x
         py3.11/3.12 (xvfb on Linux) and a pip-audit job.
+[x] T20c Clipboard + file transfer (secure-context gated): clipboard relay over the live link with
+        optional auto-sync; HTTP file upload/download (50 MB cap, SHA256, direction-isolated).
+        ACCEPT: memory/evidence/clipboard-files-audit.txt (7/7 live checks) + tests/test_transfers.py.
 [x] T21 Terminal (D17): whitelisted shells (powershell/cmd/bash/sh), ConPTY/pty, base64 output,
         resize, vendored xterm.js 5.3.0 (VENDOR.md SHA256), permission gate (approved+control+
         can_shell+shell_enabled), default OFF, one shell per socket. ACCEPT:

@@ -42,6 +42,24 @@
       </div>
       <span id="audio-status" class="muted-inline">audio: off</span>
       <audio id="remote-audio" autoplay></audio>
+      <div class="clip-section">
+        <h2>Clipboard</h2>
+        <span id="clipboard-note" class="muted-inline"></span>
+        <textarea id="clipboard-box" rows="2" placeholder="Text received from the host..."></textarea>
+        <div class="row">
+          <button id="clipboard-send" type="button">Share my clipboard</button>
+          <button id="clipboard-copy" type="button">Copy received</button>
+          <label class="inline"><input id="clipboard-auto" type="checkbox"> auto-sync</label>
+        </div>
+      </div>
+      <div class="clip-section">
+        <h2>Files</h2>
+        <div class="row">
+          <input id="file-input" type="file">
+          <button id="file-send" type="button">Send to host</button>
+        </div>
+        <div id="file-list" class="file-list"></div>
+      </div>
       <div class="term-section">
         <button id="terminal-toggle" type="button" hidden>Open terminal</button>
         <div class="term-panel" id="terminal-panel" hidden>
@@ -62,6 +80,7 @@
   </dialog>
   <script src="/vendor/xterm.js" defer></script>
   <script src="/static/link.js" defer></script>
+  <script src="/static/transfer.js" defer></script>
   <script src="/static/viewer.js" defer></script>
 </body>
 </html>

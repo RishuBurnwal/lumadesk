@@ -161,3 +161,12 @@ a.button:hover { background: #2f6fd6; }
   overflow: hidden;
 }
 .term-host .xterm { height: 100%; }
+
+/* --- clipboard + files ------------------------------------------------ */
+.clip-section { margin-top: 14px; border-top: 1px solid #243049; padding-top: 10px; }
+.clip-section h2 { font-size: 13px; margin: 0 0 6px; }
+#clipboard-box { width: 100%; box-sizing: border-box; resize: vertical; min-height: 54px; }
+.file-list { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.file-row { font-size: 12px; }
+.file-row a { color: #7cb0ff; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
