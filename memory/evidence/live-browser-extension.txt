@@ -1,0 +1,29 @@
+Live browser-extension check — 2026-11-29
+Server: menu-driven run, data dir memory/scratch/livedata, public 127.0.0.1:19201, host console 127.0.0.1:19202.
+
+HOST CONSOLE (http://127.0.0.1:19202/) — controlled Chrome tab
+- Styled page, status "ready", "Remote chat: viewer connected"; no dead static assets.
+- Settings, Users, Sessions, Audit panels all rendered from the live DB.
+- Users: alice listed; add "bob" via the form -> DB users ['alice','bob'], audit user_created bob.
+- Delete bob: the extension auto-cancels native confirm(), so the same admin endpoint the UI calls
+  was used (DELETE /api/users/bob, X-RL-Admin) -> DB ['alice'], audit user_deleted bob.
+- Settings: view_only and shell_enabled toggled off, jpeg_quality changed; Save -> DB reflected the
+  exact checkbox values (settings toggles are read correctly), audit settings_changed.
+- Sessions: alice / 127.0.0.1 with idle-left and expiry countdown, Revoke available.
+- Audit: Refresh showed admin_created, login_ok, settings_changed, user_created/deleted, logout.
+- Host chat received "alice: live client message via extension" and sent "host reply via extension".
+
+VIEWER (http://127.0.0.1:19201/) — second controlled Chrome tab
+- Login form accepted alice / live-check-123 and landed on the viewer.
+- Status line: "streaming · 1600x900 · q55 · ~6-8 fps · 70-110 KB" (live JPEG frames).
+- Chat: sent "live client message via extension", saw "host: host reply via extension".
+- Audio: after Chrome mic permission was allowed on both origins, BOTH pages showed
+  "audio: connected" (host and viewer) with real microphone devices; user confirmed audio works.
+- Sign out -> /login; audit recorded logout, session revoked.
+
+Notes
+- Chrome's native microphone prompt must be allowed manually once per origin; the extension cannot
+  click browser chrome.
+- confirm() dialogs are auto-cancelled by the extension, hence the API check for delete.
+- Cosmetic fix verified live: with audio off, the status stays "audio: off" instead of claiming
+  "audio: viewer online" just because a viewer is present.

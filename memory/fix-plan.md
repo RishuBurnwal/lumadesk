@@ -238,3 +238,7 @@
 - (e) Live proof memory/evidence/sites-chat-audio.txt + host-console.png + viewer-chat.png: both
       pages 200 with no console errors, video streaming, host sees "viewer connected", chat in both
       directions, WebRTC state connected with audio bytesReceived > 0 on both sides.
+- (f) Status-display fix: presence updates only touch the audio status once audio has been enabled,
+      otherwise a connected viewer made an idle page read "audio: viewer online". Verified in the
+      user's Chrome: both tabs read "audio: off" after reload, then "audio: connected" after both
+      mic permissions were allowed. Full live-extension log: memory/evidence/live-browser-extension.txt.

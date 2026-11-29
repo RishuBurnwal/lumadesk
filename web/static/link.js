@@ -164,6 +164,7 @@
       if (muteBtn) muteBtn.disabled = false;
       if (role === "host") {
         if (viewers > 0) {
+          setAudioStatus("audio: connecting to viewer");
           await offer();
         } else {
           setAudioStatus("audio: on, waiting for a viewer");
@@ -229,9 +230,11 @@
       const wasEmpty = viewers === 0;
       viewers = Number(message.viewers) || 0;
       window.__peerCount = viewers;
-      setAudioStatus(
-        viewers > 0 ? "audio: viewer online" : "audio: on, waiting for a viewer"
-      );
+      if (audioStarted) {
+        setAudioStatus(
+          viewers > 0 ? "audio: viewer online" : "audio: on, waiting for a viewer"
+        );
+      }
       if (role === "host" && viewers > 0 && audioStarted && wasEmpty) {
         preparePeer();
         offer().catch(() => {});

@@ -7,7 +7,9 @@ Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewe
 T19b — chat + full-duplex audio (2026-11-29). Host console and viewer talk through the server
 (/ws/host on the admin listener, /ws on the public one); text chat and WebRTC audio verified in two
 live Chromium pages (audio bytes flowed both ways). Also fixed the admin app not mounting /static,
-which had left the host page unstyled and its JS dead.
+which had left the host page unstyled and its JS dead. Live browser-extension pass done by the user:
+both sites, chat, admin settings/users/audit/sessions and audio "connected" confirmed, sign-out
+audited (memory/evidence/live-browser-extension.txt).
 
 ## Next task
 T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disconnect, Ctrl+C.
