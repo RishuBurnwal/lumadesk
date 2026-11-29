@@ -27,7 +27,7 @@ def test_banner_all_lines():
     assert "Tunnel   : https://abc.ngrok.app" in text
     assert "Admin (local only): http://127.0.0.1:8766" in text
     assert "Firewall self-check: PASS" in text
-    assert "WARNING: plain HTTP" in text
+    assert "WARNING" not in text  # tunnel present -> no plain-HTTP warning
 
 
 def test_banner_unavailable_and_fail():
@@ -44,9 +44,25 @@ def test_banner_unavailable_and_fail():
     assert "Tunnel   : not available (start with --tunnel ngrok)" in text
     assert "Firewall self-check: FAIL" in text
     assert "netsh advfirewall firewall add rule" in text
+    assert "WARNING: plain HTTP" in text
 
 
-def test_https_no_warning():
+def test_tunnel_https_suppresses_warning():
+    text = banner.render(
+        version="0.1.0",
+        public_port=8765,
+        admin_port=8766,
+        candidates=CANDS,
+        tunnel_url="https://abc.ngrok.app",
+        tunnel_hint="",
+        health_ok=True,
+    )
+    assert "WARNING" not in text
+    assert "Local    : http://localhost:8765" in text
+    assert "Tunnel   : https://abc.ngrok.app" in text
+
+
+def test_https_scheme_no_warning():
     text = banner.render(
         version="0.1.0",
         public_port=443,
@@ -60,6 +76,22 @@ def test_https_no_warning():
     assert "WARNING" not in text
     assert "Firewall self-check: skipped" in text
     assert "Local    : https://localhost:443" in text
+
+
+def test_banner_lan_blocked_but_local_ok():
+    text = banner.render(
+        version="0.1.0",
+        public_port=8765,
+        admin_port=8766,
+        candidates=CANDS,
+        tunnel_url=None,
+        tunnel_hint="hint",
+        health_ok=False,
+        local_ok=True,
+    )
+    assert "FAIL for other devices" in text
+    assert "127.0.0.1 works" in text
+    assert "netsh advfirewall" in text
 
 
 def test_check_health_true_and_false():

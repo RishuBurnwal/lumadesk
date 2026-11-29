@@ -89,3 +89,18 @@
 - (d) Bug found: PyJWT validated `exp` against the real wall clock, so a fake-clock token looked
       expired. Fix: decode with verify_exp=False and enforce exp against the manager clock.
       Re-test: 16/16 pass.
+
+## T12
+- (a) Approach: server.py holds AppContext + both apps + QuietServer + find_free_port; main.py wires
+      the real runtime (two listeners, banner, tunnel, Ctrl+C).
+- (b) Alternative: separate public.py/admin.py — rejected, shared middleware/cookie helpers.
+- (c) New files: lumadesk/server.py, web/{login,viewer,admin}.html, web/static/*, tests/test_server.py.
+- (d) Bugs found by the live smoke (not by unit tests):
+  - WebSocket Origin compared with rsplit(":",1) turned "http://localhost:8765" into
+    "http://localhost". Fixed with urlsplit().hostname.
+  - WS handler raised WebSocketDisconnect on close; now caught.
+  - health self-check blocked the event loop because urllib is sync inside an async function;
+    fixed with asyncio.to_thread (banner now correctly shows PASS).
+  - Derived from P8: QuietServer.capture_signals() override is mandatory for two listeners.
+- (e) Test caveat: starlette TestClient dials ws://testserver, so WS tests use origin
+      http://testserver (documented in the test file).

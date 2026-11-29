@@ -37,6 +37,7 @@ def render(
     tunnel_url: str | None,
     tunnel_hint: str,
     health_ok: bool | None,
+    local_ok: bool | None = None,
     scheme: str = "http",
 ) -> str:
     lines: list[str] = [f"Lumadesk {version} - remote support is ready", ""]
@@ -68,12 +69,18 @@ def render(
     if health_ok is True:
         lines.append("  Firewall self-check: PASS (host can reach its own /healthz)")
     elif health_ok is False:
-        lines.append("  Firewall self-check: FAIL (host cannot reach its own /healthz)")
+        if local_ok:
+            lines.append(
+                "  Firewall self-check: FAIL for other devices "
+                "(127.0.0.1 works, the LAN address does not - firewall likely blocks them)"
+            )
+        else:
+            lines.append("  Firewall self-check: FAIL (host cannot reach its own /healthz)")
         lines.append(firewall_hint(public_port))
     else:
         lines.append("  Firewall self-check: skipped")
 
-    if scheme == "http":
+    if scheme == "http" and not tunnel_url:
         lines.append(
             "  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (--tunnel) for "
             "internet access."

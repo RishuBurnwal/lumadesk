@@ -38,7 +38,7 @@ PHASE B — CORE
 [x] T11 Sessions + JWT (D5,D6): create/verify/revoke, idle + absolute expiry, sweeper, "Still
         there?" event. ACCEPT: tests with a fake clock for idle expiry, absolute expiry, revoke,
         tampered token, expired token, alg=none, valid JWT with deleted row.
-[ ] T12 Server skeleton (D1,D2,D7,D8,D9): public app + admin app on two listeners, security
+[x] T12 Server skeleton (D1,D2,D7,D8,D9): public app + admin app on two listeners, security
         headers, Host/Origin checks, dynamic cookie flag. ACCEPT: tests: (a) route-enumeration test:
         every route except login/static/healthz rejects unauthenticated requests; (b) /admin on the
         public port = 404; (c) admin with wrong Host = 403; (d) WebSocket without cookie and with

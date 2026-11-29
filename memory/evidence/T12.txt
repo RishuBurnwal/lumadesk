@@ -1,0 +1,43 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 16 items
+
+tests\test_server.py ................                                    [100%]
+
+============================== warnings summary ===============================
+tests\test_server.py:8
+  C:\Users\rishu\Desktop\Remote control\tests\test_server.py:8: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 16 passed, 1 warning in 3.08s ========================
+===RUFF=== 
+All checks passed!
+===LIVE-SMOKE=== 
+--- banner ---
+[lumadesk] created first admin 'admin' from environment variables
+Lumadesk 0.1.0 - remote support is ready
+
+  Local    : http://localhost:18800
+  Network  : http://10.119.88.73:18800   (primary)
+  Tunnel   : not available (start with --tunnel ngrok or --tunnel cloudflared)
+
+  Admin (local only): http://127.0.0.1:18801
+
+  Firewall self-check: PASS (host can reach its own /healthz)
+  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (--tunnel) for internet access.
+
+  Press Ctrl+C to stop.
+--- probes ---
+public /healthz: 200 {'ok': True}
+public headers: {'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer'}
+csp: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+public /admin: 404
+admin /healthz: 200 {'ok': True, 'admin': True}
+admin wrong Host: 403
+public / unauth: 303 /login
+public /login: 200 html
+--- stopped, exit: 1
