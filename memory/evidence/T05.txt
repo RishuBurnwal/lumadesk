@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 8 items
+
+tests\test_config_db.py ........                                         [100%]
+
+============================== 8 passed in 0.42s ==============================
+===RUFF=== 
+All checks passed!
