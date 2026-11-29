@@ -1,0 +1,12 @@
+[lumadesk] created first admin 'alice' from environment variables
+[PASS] banner shows Local/Network/Admin
+[PASS] admin runs on a different port
+[PASS] admin console reachable on loopback
+[PASS] wrong password is rejected
+[PASS] correct password opens the viewer
+[PASS] canvas receives a frame
+[PASS] viewer chat reaches the host
+[PASS] host chat reaches the viewer
+[PASS] admin session list shows the viewer
+[PASS] no page errors []
+RESULT: PASS
