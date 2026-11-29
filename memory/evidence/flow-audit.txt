@@ -1,0 +1,65 @@
+Real-user flow audit + fixes — 2026-11-29
+Fresh install defaults used on purpose: require_approval=True, unattended=False.
+
+============================================================
+BREAK FOUND (blocking, fresh install): approval dead-end loop
+============================================================
+A brand-new install has require_approval=ON and unattended=OFF. What happened as a real user:
+  1. /login -> correct password -> session created with approved=False.
+  2. Redirect to "/" -> viewer page loads.
+  3. The /ws handshake is refused because the session is not approved. The browser reports
+     close code 1006 (the server closes before accepting), not 1008.
+  4. Old viewer.js only treated 1008 as "session ended" and redirected to /login?next=/.
+  5. /login saw a valid cookie and redirected back to "/".
+  6. Repeat forever. There was NO Approve control anywhere in the host console, and
+     SessionManager.approve() was never exposed over HTTP.
+Result: the very first login on a fresh install could never be approved or used.
+
+Fix:
+- Server: new GET /api/session (approved/controller/username) so the viewer can tell
+  "waiting for approval" apart from "signed out" and from "dropped".
+- Server: new POST /api/sessions/{jti}/approve on the localhost admin app; grants control only
+  if the user has can_control, audits "session_approved".
+- viewer.html/js: a "Waiting for the host to approve" card; any unexpected close now queries
+  /api/session and (a) 401 -> login, (b) not approved -> waiting card + poll every 3 s,
+  (c) approved -> auto-reload and reconnect. No redirect loop is possible.
+- admin.html/js: Sessions table gained an Approved column, a yellow "N waiting for approval"
+  badge and an Approve button for pending rows.
+
+============================================================
+UI BREAK: on/off state was invisible
+============================================================
+Native checkboxes in the dark theme were nearly invisible and the setting labels were raw keys
+(session_timeout_min ...). Fixed:
+- Real toggle switches (46x26 px) that turn blue when on, with an explicit On/Off text next to
+  every boolean. Verified computed background of a checked switch = rgb(37, 99, 235).
+- Human-readable labels ("Idle timeout (minutes)", "View only (block input)", ...).
+- Audio button now becomes green "Audio on" once the mic is enabled; mute button turns amber and
+  flips between Mute/Unmute; audio status turns green on "connected".
+
+============================================================
+Live two-browser run (Chromium), all PASS
+============================================================
+[PASS] settings show On/Off text for every toggle
+[PASS] checked toggle is visibly blue, not a faint box
+[PASS] wrong password shows an error
+[PASS] fresh login waits for host approval (no redirect loop)
+[PASS] viewer is NOT back on the login form
+[PASS] host console shows an Approve button for the pending viewer
+[PASS] after Approve the viewer streams with no manual refresh
+[PASS] client chat reaches host
+[PASS] host chat reaches client
+[PASS] audio connects on both sides
+[PASS] audio bytes flow both ways (host=3202 viewer=3272)
+[PASS] audio button now reads 'Audio on'
+[PASS] saving a toggle reports success
+[PASS] flipped toggle now reads On
+[PASS] revoked viewer is sent back to the login page
+[PASS] no page errors in either page
+
+Live browser-extension confirmation on the same build (fresh defaults):
+- Host console listed readable setting labels with ON/OFF text, Sessions showed
+  "1 waiting for approval" badge and an alice/pending row with Approve + Revoke.
+- After approval the viewer tab reloaded by itself and showed "streaming · 1600x900 · q60".
+
+Screenshots: flow-waiting-approval.png, flow-host-toggle-approve.png, flow-host-live-audio.png

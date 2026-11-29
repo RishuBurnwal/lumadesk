@@ -210,6 +210,20 @@ def test_login_returns_safe_redirect(ctx):
     assert bad["redirect"] == "/"
 
 
+def test_session_status_reports_pending_then_approved(ctx, public):
+    token, session = ctx.sessions.create("alice", approved=False)
+    public.cookies.set(server.COOKIE_NAME, token)
+    data = public.get("/api/session").json()
+    assert data == {"username": "alice", "approved": False, "controller": False}
+    ctx.sessions.approve(session.jti, controller=True)
+    data = public.get("/api/session").json()
+    assert data["approved"] is True and data["controller"] is True
+
+
+def test_session_status_without_login(ctx, public):
+    assert public.get("/api/session").status_code == 401
+
+
 def test_login_page_redirects_when_signed_in(ctx):
     token, _ = ctx.sessions.create("alice", approved=True)
     client = TestClient(server.create_public_app(ctx), base_url=f"http://localhost:{PUBLIC}")

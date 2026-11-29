@@ -23,27 +23,55 @@ async function guard(fn) {
 }
 
 /* --- settings ----------------------------------------------------------- */
+const SETTING_LABELS = {
+  session_timeout_min: "Idle timeout (minutes)",
+  session_max_hours: "Session length (hours)",
+  max_viewers: "Max viewers",
+  fps: "Frames per second",
+  jpeg_quality: "JPEG quality",
+  max_width: "Max width (px)",
+  monitor_index: "Monitor index",
+  view_only: "View only (block input)",
+  require_approval: "Ask me to approve viewers",
+  unattended: "Unattended (approve automatically)",
+  shell_enabled: "Allow terminal access",
+  log_retention_days: "Keep audit log (days)",
+};
+
 async function loadSettings() {
   const { settings, spec } = await api("/api/settings");
   const wrap = document.getElementById("settings-fields");
   wrap.replaceChildren();
   for (const [name, meta] of Object.entries(spec)) {
     const label = document.createElement("label");
-    label.textContent = name;
+    const title = document.createElement("span");
+    title.className = "setting-name";
+    title.textContent = SETTING_LABELS[name] || name;
     const input = document.createElement("input");
     input.dataset.name = name;
     input.dataset.kind = meta.kind;
     if (meta.kind === "bool") {
       input.type = "checkbox";
       input.checked = Boolean(settings[name]);
-      label.classList.add("inline");
-      label.prepend(input);
+      label.classList.add("inline", "toggle");
+      const switchWrap = document.createElement("span");
+      switchWrap.className = "switch";
+      const stateText = document.createElement("span");
+      stateText.className = "switch-state";
+      const paint = () => {
+        stateText.textContent = input.checked ? "On" : "Off";
+        stateText.classList.toggle("on", input.checked);
+      };
+      input.addEventListener("change", paint);
+      switchWrap.append(input, stateText);
+      label.append(title, switchWrap);
+      paint();
     } else {
       input.type = "number";
       input.min = String(meta.lo);
       input.max = String(meta.hi);
       input.value = String(settings[name]);
-      label.append(input);
+      label.append(title, input);
     }
     wrap.append(label);
   }
@@ -138,9 +166,11 @@ async function loadSessions() {
   body.replaceChildren();
   for (const session of sessions) {
     const row = document.createElement("tr");
+    if (!session.approved) row.classList.add("pending-row");
     const cells = [
       session.username,
       session.ip || "-",
+      session.approved ? "yes" : "pending",
       session.active ? timeLeft(session.idle_left) : "expired",
       new Date(session.expires_at * 1000).toLocaleTimeString(),
     ];
@@ -151,6 +181,13 @@ async function loadSessions() {
     }
     const actions = document.createElement("td");
     actions.className = "actions";
+    if (!session.approved) {
+      actions.append(button("Approve", async () => {
+        await api(`/api/sessions/${encodeURIComponent(session.jti)}/approve`, { method: "POST" });
+        await loadSessions();
+        setStatus(`approved ${session.username}`);
+      }, "approve"));
+    }
     actions.append(button("Revoke", async () => {
       await api(`/api/sessions/${encodeURIComponent(session.jti)}/revoke`, { method: "POST" });
       await loadSessions();
@@ -158,6 +195,12 @@ async function loadSessions() {
     }, "danger"));
     row.append(actions);
     body.append(row);
+  }
+  const pending = sessions.filter((s) => !s.approved).length;
+  const indicator = document.getElementById("pending-count");
+  if (indicator) {
+    indicator.textContent = pending ? `${pending} waiting for approval` : "";
+    indicator.hidden = pending === 0;
   }
 }
 

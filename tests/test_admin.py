@@ -109,6 +109,30 @@ def test_sessions_list_and_revoke(admin, ctx):
     assert admin.post(f"/api/sessions/{session.jti}/revoke").status_code == 404
 
 
+def test_approve_pending_session_enables_control(admin, ctx):
+    auth.create_user(ctx.db, "bob", "long-enough-pass", can_control=True)
+    _, session = ctx.sessions.create("bob", approved=False)
+    assert session.approved is False
+
+    res = admin.post(f"/api/sessions/{session.jti}/approve")
+    assert res.status_code == 200 and res.json()["controller"] is True
+    got = ctx.sessions.get(session.jti)
+    assert got.approved is True and got.controller is True
+
+    again = admin.post(f"/api/sessions/{session.jti}/approve")
+    assert again.status_code == 200 and again.json().get("already") is True
+    assert admin.post("/api/sessions/nope/approve").status_code == 404
+
+
+def test_approve_without_control_permission(admin, ctx):
+    auth.create_user(ctx.db, "viewer", "long-enough-pass", can_control=False)
+    _, session = ctx.sessions.create("viewer", approved=False)
+    res = admin.post(f"/api/sessions/{session.jti}/approve")
+    assert res.status_code == 200 and res.json()["controller"] is False
+    got = ctx.sessions.get(session.jti)
+    assert got.approved is True and got.controller is False
+
+
 def test_disconnect_all(admin, ctx):
     for name in ("bob", "carol"):
         ctx.sessions.create(name, approved=True)

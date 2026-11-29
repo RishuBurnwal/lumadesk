@@ -21,6 +21,12 @@
     <button id="logout" type="button">Sign out</button>
   </header>
   <main id="stage">
+    <div id="waiting" class="waiting-card" hidden>
+      <h2>Waiting for the host to approve</h2>
+      <p class="muted-inline">The host console must approve this session before the screen appears.
+        This page updates by itself.</p>
+      <p id="waiting-detail" class="muted-inline"></p>
+    </div>
     <canvas id="screen" width="1280" height="720"></canvas>
     <aside class="chat-panel">
       <h2>Chat</h2>

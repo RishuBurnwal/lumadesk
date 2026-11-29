@@ -64,6 +64,10 @@ PHASE C — REMOTE CONTROL
 [x] T19b Chat + full-duplex audio between the local host console and the viewer, plus the admin
         static-file fix that had left the host page unstyled/broken. ACCEPT: live two-browser proof
         (chat both ways, audio bytes both ways) in memory/evidence/sites-chat-audio.txt.
+[x] T20 Consent + approval (D10): pending sessions, host Approve/Revoke, viewer waiting card with
+        polling, and readable on/off toggles. ACCEPT: fresh-default two-browser run — login waits,
+        host approves, viewer auto-reconnects, revoke returns to login
+        (memory/evidence/flow-audit.txt).
 [ ] T20 Consent + indicator + kill switch (D10). ACCEPT: manual proof: approve, deny, 60 s timeout
         deny, Disconnect button, Ctrl+C ends all sessions.
 [ ] T21 Terminal (D17): PTY wrapper, whitelist shells, resize, vendored xterm.js (+VENDOR.md

@@ -242,3 +242,21 @@
       otherwise a connected viewer made an idle page read "audio: viewer online". Verified in the
       user's Chrome: both tabs read "audio: off" after reload, then "audio: connected" after both
       mic permissions were allowed. Full live-extension log: memory/evidence/live-browser-extension.txt.
+
+## T20 approval flow + toggle UI (real-user audit)
+- (a) Approach: an unapproved session is a first-class state. The server exposes GET /api/session
+      and POST /api/sessions/{jti}/approve; the viewer shows a waiting card and polls; the host
+      console lists pending rows with an Approve button. Toggles become real switches with On/Off.
+- (b) Alternative: auto-approve at login when unattended is off — rejected: it silently drops the
+      consent step that D10 requires.
+- (c) New: none; changed server.py, viewer.html/js, admin.html/js, link.js, style.css; tests in
+      test_admin.py and test_server.py.
+- (d) Bugs found:
+  - Fresh-install dead end: pending session looped / <-> /login forever. There was no approve
+    endpoint and no UI. Browser reported 1006 (handshake refused before accept), while viewer.js
+    only handled 1008, so even a waiting state was impossible.
+  - Toggle state was invisible (native checkboxes on a dark theme) and labels were raw keys.
+  - Audio button never reflected that audio was on.
+- (e) Proof: memory/evidence/flow-audit.txt + flow-waiting-approval.png +
+      flow-host-toggle-approve.png + flow-host-live-audio.png. 16/16 checks pass with fresh
+      defaults, plus a live extension pass (pending badge, Approve, viewer auto-reload to streaming).

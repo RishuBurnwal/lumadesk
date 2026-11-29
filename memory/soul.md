@@ -4,15 +4,13 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T19b — chat + full-duplex audio (2026-11-29). Host console and viewer talk through the server
-(/ws/host on the admin listener, /ws on the public one); text chat and WebRTC audio verified in two
-live Chromium pages (audio bytes flowed both ways). Also fixed the admin app not mounting /static,
-which had left the host page unstyled and its JS dead. Live browser-extension pass done by the user:
-both sites, chat, admin settings/users/audit/sessions and audio "connected" confirmed, sign-out
-audited (memory/evidence/live-browser-extension.txt).
+T20 — consent + approval + UI toggles (2026-11-29). Fixed the fresh-install dead-end: a pending
+session bounced / -> /login -> / forever because the server refused the WS handshake (browser code
+1006) and nothing could approve it. Added GET /api/session, POST /api/sessions/{jti}/approve, a
+viewer waiting card that polls, host Approve buttons, and real on/off switches with readable labels.
 
 ## Next task
-T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disconnect, Ctrl+C.
+T21 — polish: indicator overlay on the host screen while a viewer is connected (D10).
 
 ## Proven commands / tools
 - Playwright 1.65 + bundled Chromium work in this venv: real browser screenshots for T18/T20/T23.
@@ -39,6 +37,11 @@ T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disc
   offers; the viewer only opens its mic after its own Enable-audio click.
 - The viewer keyboard handler must ignore INPUT/TEXTAREA/contenteditable targets, else typing in
   the chat box is injected into the remote machine and Enter never submits the form.
+- When the server refuses a WS handshake before accept(), the browser reports close code 1006, not
+  the 1008 passed to close(). Never branch on 1008 alone: query /api/session to decide
+  login vs pending vs reconnect.
+- Fresh defaults are require_approval=ON/unattended=OFF, so approval must always have a visible
+  path (host Approve button) or the first login dead-ends.
 
 ## Open problems
 - P9: cloudflared not installed (SKIP); ngrok agent not running (binary present). T08 real check = MANUAL-PENDING.

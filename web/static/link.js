@@ -25,6 +25,14 @@
     if (!audioStatus) return;
     audioStatus.textContent = text;
     audioStatus.classList.toggle("error", Boolean(bad));
+    audioStatus.classList.toggle("live", text.includes("connected"));
+  }
+
+  function markAudioButtonOn() {
+    if (!audioBtn) return;
+    audioBtn.textContent = "Audio on";
+    audioBtn.classList.add("active");
+    audioBtn.disabled = true;
   }
 
   function append(actor, text) {
@@ -161,6 +169,7 @@
       await ensureStream();
       preparePeer();
       audioStarted = true;
+      markAudioButtonOn();
       if (muteBtn) muteBtn.disabled = false;
       if (role === "host") {
         if (viewers > 0) {
@@ -216,6 +225,7 @@
       const enabled = !localStream.getAudioTracks().every((track) => track.enabled);
       for (const track of localStream.getAudioTracks()) track.enabled = enabled;
       muteBtn.textContent = enabled ? "Mute mic" : "Unmute mic";
+      muteBtn.classList.toggle("muted", !enabled);
     });
   }
 

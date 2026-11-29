@@ -4,9 +4,46 @@ const canvas = document.getElementById("screen");
 const ctx2d = canvas.getContext("2d");
 const dialog = document.getElementById("still-there");
 const dialogText = document.getElementById("still-there-text");
+const waiting = document.getElementById("waiting");
+const waitingDetail = document.getElementById("waiting-detail");
 
 function setState(text) {
   state.textContent = text;
+}
+
+function setPending(text = "") {
+  if (waiting) waiting.hidden = false;
+  if (canvas) canvas.hidden = true;
+  if (waitingDetail) waitingDetail.textContent = text;
+  setState("waiting for host approval");
+}
+
+function clearPending() {
+  if (waiting) waiting.hidden = true;
+  if (canvas) canvas.hidden = false;
+}
+
+/* Poll while a session exists but the host has not approved it yet. */
+function pollApproval() {
+  fetch("/api/session", { cache: "no-store" })
+    .then((res) => {
+      if (res.status === 401) {
+        window.location.href = "/login?next=/";
+        return null;
+      }
+      return res.json();
+    })
+    .then((data) => {
+      if (!data) return;
+      if (data.approved) {
+        clearPending();
+        window.location.reload();
+        return;
+      }
+      setPending(`signed in as ${data.username}`);
+      setTimeout(pollApproval, 3000);
+    })
+    .catch(() => setTimeout(pollApproval, 4000));
 }
 
 document.getElementById("logout").addEventListener("click", async () => {
@@ -117,15 +154,40 @@ socket.addEventListener("message", (event) => {
 
 socket.addEventListener("close", (event) => {
   if (window.LumadeskLink) window.LumadeskLink.disconnect();
-  if (event.code === 4000 || event.code === 1008) {
+  if (event.code === 4000) {
     setState("session ended");
     window.location.href = "/login?next=/";
     return;
   }
-  setState("disconnected");
+  if (event.code === 1013) {
+    setState("viewer limit reached");
+    return;
+  }
+  // Any other close (1008, and 1006 when the server rejects the handshake before
+  // accepting): ask the server whether we are signed out, pending, or just dropped.
+  setState("checking session...");
+  fetch("/api/session", { cache: "no-store" })
+    .then((res) => (res.status === 401 ? null : res.json()))
+    .then((data) => {
+      if (!data) {
+        window.location.href = "/login?next=/";
+        return;
+      }
+      if (!data.approved) {
+        setPending(`signed in as ${data.username}`);
+        setTimeout(pollApproval, 3000);
+        return;
+      }
+      setState("reconnecting...");
+      setTimeout(() => window.location.reload(), 3000);
+    })
+    .catch(() => setState("disconnected"));
 });
 
-socket.addEventListener("error", () => setState("connection error"));
+socket.addEventListener("error", () => {
+  // The close handler decides what to do; Chrome fires error+close for a refused
+  // handshake (code 1006) when the host has not approved the session yet.
+});
 
 /* --- input (D15/D16) ----------------------------------------------------
    Normalised 0..1 coordinates; printable characters go as event.key,

@@ -54,9 +54,10 @@
     </section>
 
     <section class="panel wide">
-      <h2>Sessions <button id="disconnect-all" type="button" class="danger">Disconnect all</button></h2>
+      <h2>Sessions <span id="pending-count" class="pending-badge" hidden></span>
+        <button id="disconnect-all" type="button" class="danger">Disconnect all</button></h2>
       <table class="table" id="sessions-table">
-        <thead><tr><th>User</th><th>IP</th><th>Idle left</th><th>Expires</th><th></th></tr></thead>
+        <thead><tr><th>User</th><th>IP</th><th>Approved</th><th>Idle left</th><th>Expires</th><th></th></tr></thead>
         <tbody></tbody>
       </table>
     </section>

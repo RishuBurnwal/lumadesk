@@ -363,6 +363,18 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             return RedirectResponse("/login?next=/", status_code=303)
         return FileResponse(VIEWER_PAGE)
 
+    @app.get("/api/session")
+    def session_status(request: Request) -> Response:
+        """Lets the viewer page tell 'waiting for approval' apart from 'signed out'."""
+        session = session_from_request(ctx, request)
+        if session is None:
+            return JSONResponse({"detail": "no session"}, status_code=401)
+        return JSONResponse({
+            "username": session.username,
+            "approved": session.approved,
+            "controller": session.controller,
+        })
+
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
         nonlocal viewer_count
@@ -691,6 +703,20 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
                 "active": idle_left > 0 and s.expires_at > now,
             })
         return JSONResponse({"sessions": sessions})
+
+    @app.post("/api/sessions/{jti}/approve")
+    async def approve_session(jti: str) -> Response:
+        """D10: the host approves a pending viewer and decides whether it may control."""
+        session = ctx.sessions.get(jti)
+        if session is None:
+            return JSONResponse({"detail": "no such session"}, status_code=404)
+        if session.approved:
+            return JSONResponse({"ok": True, "already": True})
+        user = auth.get_user(ctx.db, session.username)
+        can_control = bool(user and user.can_control)
+        ctx.sessions.approve(jti, controller=can_control)
+        ctx.db.audit("session_approved", actor=session.username, detail=jti)
+        return JSONResponse({"ok": True, "controller": can_control})
 
     @app.post("/api/sessions/{jti}/revoke")
     async def revoke_session(jti: str) -> Response:
