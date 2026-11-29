@@ -47,3 +47,10 @@
 - (d) Could be wrong: writing plaintext password somewhere (logs/DB). Proved with a byte scan of the
       whole data dir: password absent, `$argon2id$` present (memory/evidence/T06.txt).
 - Note: dummy hash is lazy (function) so --help does not pay 55 ms.
+
+## T07
+- (a) Approach: netinfo.py pure functions (classify/candidates/mark_primary) + psutil collector.
+- (b) Alternative: shell out to `ipconfig` — rejected, non-portable and untestable.
+- (c) New files: lumadesk/netinfo.py, tests/test_netinfo.py. Banner (T09) will consume it.
+- (d) Could be wrong: missing real adapter naming variants. Test caught "VirtualBox Host-Only" ->
+      added `virtualbox` to the virtual-adapter regex.

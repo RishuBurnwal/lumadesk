@@ -1,0 +1,15 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 6 items
+
+tests\test_netinfo.py ......                                             [100%]
+
+============================== 6 passed in 0.04s ==============================
+===RUFF=== 
+All checks passed!
+===REAL-COLLECT=== 
+Candidate(name='Wi-Fi', address='10.119.88.73', label='LAN', primary=True)
+10.119.88.73

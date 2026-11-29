@@ -4,10 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T06 — First-run admin creation + password policy (2026-11-29).
+T07 — netinfo (2026-11-29). Real collect: Wi-Fi 10.119.88.73 primary.
 
 ## Next task
-T07 — netinfo pure functions + tests.
+T08 — tunnels (ngrok/cloudflared detection).
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

@@ -25,7 +25,7 @@ PHASE B — CORE
 [x] T06 First-run admin creation: console prompt (hidden input) when no users exist; if no TTY use
         env var for one-time creation. Length rule D4. ACCEPT: test creates user, DB holds an
         Argon2id hash (starts with $argon2id$), no plaintext anywhere (grep proof).
-[ ] T07 netinfo (D19) as pure functions + tests with a fake interface dict (docker/vbox/wsl
+[x] T07 netinfo (D19) as pure functions + tests with a fake interface dict (docker/vbox/wsl
         filtered, primary chosen). ACCEPT: tests pass.
 [ ] T08 tunnels (D20): ngrok detection with mocked HTTP (port match, 4041 case, no tunnel case),
         optional child start. ACCEPT: tests pass; real ngrok check if installed else MANUAL-PENDING.
