@@ -12,7 +12,9 @@ from __future__ import annotations
 import base64
 import os
 import shutil
-import subprocess  # nosec B404 - launches only the fixed shell whitelist, never a built command
+
+# Launches only the fixed shell whitelist, never a built command.
+import subprocess  # nosec B404
 import sys
 import threading
 from collections.abc import Callable
@@ -126,7 +128,8 @@ class TerminalSession:
             master, slave = pty.openpty()
             fcntl.ioctl(slave, termios.TIOCSWINSZ,
                         struct.pack("HHHH", self.rows, self.cols, 0, 0))
-            self._proc = subprocess.Popen(  # nosec B603 - argv is a whitelisted shell
+            # Argv is a whitelisted shell.
+            self._proc = subprocess.Popen(  # nosec B603
                 self.argv, stdin=slave, stdout=slave, stderr=slave,
                 start_new_session=True, close_fds=True,
             )
@@ -149,14 +152,16 @@ class TerminalSession:
                 data = self._read()
             except (EOFError, OSError):
                 break
-            except Exception:  # noqa: BLE001  # nosec B110 - a dead pty is not fatal
+            # A dead pty is not fatal.
+            except Exception:  # noqa: BLE001
                 break
             if not data:
                 break
             if not self._closed:
                 try:
                     self.on_output(data)
-                except Exception:  # noqa: BLE001  # nosec B110 - a slow socket must not kill us
+                # A slow socket must not kill us.
+                except Exception:  # noqa: BLE001
                     break
         if not self._closed and self.on_exit is not None:
             try:
@@ -176,7 +181,8 @@ class TerminalSession:
     def write_b64(self, text: str) -> None:
         try:
             self.write(base64.b64decode(text, validate=True))
-        except Exception:  # noqa: BLE001  # nosec B110 - ignore malformed input
+        # Ignore malformed input.
+        except Exception:  # noqa: BLE001  # nosec B110
             pass
 
     def resize(self, rows: int, cols: int) -> None:
@@ -195,7 +201,8 @@ class TerminalSession:
 
                 fcntl.ioctl(self._master_fd, termios.TIOCSWINSZ,
                             struct.pack("HHHH", rows, cols, 0, 0))
-        except Exception:  # noqa: BLE001  # nosec B110 - resize is best effort
+        # Resize is best effort.
+        except Exception:  # noqa: BLE001  # nosec B110
             pass
 
     def alive(self) -> bool:

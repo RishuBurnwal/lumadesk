@@ -1,0 +1,6 @@
+All checks passed!
+ 
+--- bandit --- 
+[tester]	WARNING	nosec encountered (B110), but no failed test on file lumadesk\capture.py:87
+No known vulnerabilities found
+  

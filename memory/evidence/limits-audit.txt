@@ -1,0 +1,24 @@
+Backpressure + limit audit — 2026-11-29
+
+Slow-client test (T22)
+  A viewer whose link only accepts one frame every 400 ms, a 30 fps JPEG stream for 2.5 s:
+    frames encoded by the capture thread : 32
+    frames actually sent to that viewer  : 6
+    frames dropped (never buffered)      : 26
+    buffer depth after the run           : 1 frame (it holds seq 32, the newest)
+  How: the capture thread publishes into a single-slot "latest frame wins" buffer, and the per-viewer
+  pump always sends whatever is newest. While a send is in flight the buffer is simply overwritten,
+  so server memory is O(one frame) per viewer no matter how slow the client is — frames are dropped,
+  never queued. Code: CaptureEngine._run / _latest (lumadesk/capture.py), _pump_frames
+  (lumadesk/server.py). Test: tests/test_streaming.py::test_slow_client_drops_frames_and_keeps_one_buffer.
+
+max_viewers (T22)
+  Setting max_viewers (1..8, default 1). A second viewer past the cap gets {"type":"full"} and the
+  socket is closed with code 1013; the counter is decremented on disconnect so slots free up.
+  Test: tests/test_streaming.py::test_viewer_limit_closes_extra_viewer.
+
+Other bounds already enforced
+  - WebSocket per-IP connection cap (WS_MAX_PER_IP) and per-second message cap (WS_MAX_MESSAGES_PER_SECOND).
+  - File uploads capped at 50 MB and streamed so a big body never buffers in memory.
+  - Clipboard messages capped at 200k characters.
+  - Capture only runs while at least one viewer is attached (viewers <= 0 -> idle).

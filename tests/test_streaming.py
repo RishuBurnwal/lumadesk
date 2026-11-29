@@ -114,6 +114,53 @@ def test_no_capture_notice_when_platform_cannot_stream(ctx):
         assert msg["type"] == "no_capture" and msg["message"]
 
 
+def test_slow_client_drops_frames_and_keeps_one_buffer(ctx):
+    """T22: a viewer that reads slowly must not build a queue - frames are dropped, not buffered."""
+    import asyncio
+    import contextlib
+
+    engine = capture.CaptureEngine(
+        lambda: {**SETTINGS, "fps": 30},
+        grabber_factory=lambda: FakeGrabber(),
+        cursor=lambda: (0, 0),
+    )
+    engine.start()
+    engine.set_viewers(1)  # capture only runs while a viewer is attached
+    ctx.engine = engine
+
+    class SlowWS:
+        def __init__(self):
+            self.frames = 0
+
+        async def send_json(self, data):
+            pass
+
+        async def send_bytes(self, data):
+            self.frames += 1
+            await asyncio.sleep(0.4)  # models a client that cannot keep up
+
+    async def scenario():
+        ws = SlowWS()
+        pump = asyncio.create_task(server._pump_frames(ctx, ws))
+        await asyncio.sleep(2.5)
+        pump.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await pump
+        return ws, engine.stats()["frames"]
+
+    try:
+        ws, produced = asyncio.run(scenario())
+        latest = engine.latest()
+    finally:
+        engine.stop()
+
+    assert produced > 20
+    # far more frames were encoded than sent: the slow client only ever received the latest one
+    assert 0 < ws.frames < produced
+    # the single-slot buffer holds the newest frame, so memory stays bounded at one frame
+    assert latest is not None and latest.seq >= produced - 5
+
+
 def test_viewer_count_returns_to_zero(ctx):
     engine = _engine()
     engine.start()

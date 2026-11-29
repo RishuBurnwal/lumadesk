@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import subprocess  # nosec B404 - launches the fixed ngrok/cloudflared binaries by path
+
+# Launches the fixed ngrok/cloudflared binaries by path.
+import subprocess  # nosec B404
 import time
 import urllib.error
 import urllib.request
@@ -17,7 +19,8 @@ CF_URL_RE = re.compile(r"https://[a-z0-9][a-z0-9-]*\.trycloudflare\.com")
 
 
 def _http_json(url: str, timeout: float = 1.0) -> dict:
-    with urllib.request.urlopen(url, timeout=timeout) as resp:  # nosec B310 - fixed localhost url
+    # Fixed localhost url.
+    with urllib.request.urlopen(url, timeout=timeout) as resp:  # nosec B310
         return json.load(resp)
 
 
@@ -74,7 +77,8 @@ def start_ngrok(
     exe = shutil.which("ngrok")
     if exe is None:
         return None
-    proc = subprocess.Popen(  # nosec B603 - fixed argv, no shell, port is an int
+    # Fixed argv, no shell, port is an int.
+    proc = subprocess.Popen(  # nosec B603
         [exe, "http", str(port)],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -101,7 +105,8 @@ def start_cloudflared(
     exe = shutil.which("cloudflared")
     if exe is None:
         return None
-    proc = subprocess.Popen(  # nosec B603 - fixed argv, no shell, port is an int
+    # Fixed argv, no shell, port is an int.
+    proc = subprocess.Popen(  # nosec B603
         [exe, "tunnel", "--url", f"http://localhost:{port}", "--no-autoupdate"],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

@@ -87,7 +87,8 @@ def _make_dpi_aware() -> None:
     except Exception:  # noqa: BLE001 - older Windows lacks shcore
         try:
             ctypes.windll.user32.SetProcessDPIAware()
-        except Exception:  # noqa: BLE001  # nosec B110 - DPI awareness is best effort
+        # DPI awareness is a best effort; older Windows may not expose it.
+        except Exception:  # noqa: BLE001  # nosec B110
             pass
 
 
@@ -163,7 +164,8 @@ def _default_cursor() -> tuple[int, int]:
         point = ctypes.wintypes.POINT()
         if ctypes.windll.user32.GetCursorPos(ctypes.byref(point)):
             return point.x, point.y
-    except Exception:  # noqa: BLE001  # nosec B110 - no cursor -> draw at 0,0
+    # No cursor position available: report 0,0 instead of failing.
+    except Exception:  # noqa: BLE001  # nosec B110
         pass
     return 0, 0
 

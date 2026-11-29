@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
-import subprocess  # nosec B404 - re-executes this script under the project venv
+
+# Re-executes this script under the project venv.
+import subprocess  # nosec B404
 import sys
 import time
 from dataclasses import dataclass, replace
@@ -39,7 +41,8 @@ def _ensure_runtime() -> None:
     venv = _project_venv_python()
     if venv is not None and Path(sys.executable).resolve() != venv.resolve():
         try:
-            completed = subprocess.run(  # nosec B603 - fixed interpreter + this script, no shell
+            # Fixed interpreter + this script, no shell.
+            completed = subprocess.run(  # nosec B603
                 [str(venv), str(Path(__file__).resolve()), *sys.argv[1:]], check=False
             )
         except OSError as exc:  # pragma: no cover - platform dependent
@@ -70,7 +73,8 @@ from lumadesk.sessions import SessionManager, load_or_create_secret  # noqa: E40
 @dataclass
 class RunConfig:
     port: int = 8765
-    host: str = "0.0.0.0"  # nosec B104 - the public listener must be reachable on the LAN
+    # The public listener must be reachable on the LAN.
+    host: str = "0.0.0.0"  # nosec B104
     tunnel: str = "none"
     data_dir: str | None = None
 

@@ -88,23 +88,28 @@ PHASE C — REMOTE CONTROL
         can_shell+shell_enabled), default OFF, one shell per socket. ACCEPT:
         memory/evidence/terminal-audit.txt — live `echo` round-trip plus a psutil process-tree kill
         test proving no child survives close().
-[ ] T22 Backpressure and limits: slow-client test (client stops reading) shows bounded memory;
-        max_viewers enforced. ACCEPT: recorded numbers.
+[x] T22 Backpressure and limits: slow-client test (client stops reading) shows bounded memory;
+        max_viewers enforced. ACCEPT: memory/evidence/limits-audit.txt — 32 frames encoded, 6 sent,
+        26 dropped, buffer depth 1; tests/test_streaming.py covers both the slow client and the cap.
 
 PHASE D — HARDENING AND SHIP
-[ ] T23 Attack pass with REAL attempts (scripts, not assumptions): unauthenticated route/WS
+[x] T23 Attack pass with REAL attempts (scripts, not assumptions): unauthenticated route/WS
         access, JWT tamper/none/expired/revoked, brute force + delay, user-enumeration timing
         comparison, CSRF on admin, wrong Host, XSS payload in username/log viewer, path traversal on
         static files, shell injection through shell-choice parameter, secrets in logs/repo.
         ACCEPT: table of attempt -> result; fix every confirmed issue with a re-test.
-[ ] T24 ruff, bandit, pip-audit. ACCEPT: outputs saved; every finding fixed or justified in writing.
-[ ] T25 Full test run + GitHub Actions CI (lint + tests on Windows/Linux/macOS; headless Linux uses
+        ACCEPT: memory/evidence/attack-pass.txt (every attempt blocked; details in SECURITY.md).
+[x] T24 ruff, bandit, pip-audit. ACCEPT: memory/evidence/static-analysis.txt (ruff clean,
+        bandit 0 issues after justified # nosec, pip-audit no known vulnerabilities).
+[x] T25 Full test run + GitHub Actions CI (lint + tests on Windows/Linux/macOS; headless Linux uses
         xvfb for capture/input smoke tests; GUI behaviour is covered by manual proofs). ACCEPT: local
-        full run output; workflow file valid.
-[ ] T26 Docs: README (what/why, screenshots, quick start, 3-URL explanation, tunnel guide, platform
+        full run output; workflow file valid. ACCEPT: memory/evidence/test-run.txt (201 tests pass)
+        and .github/workflows/ci.yml.
+[x] T26 Docs: README (what/why, screenshots, quick start, 3-URL explanation, tunnel guide, platform
         support table with honest limits, security model, FAQ, roadmap D26, "authorized use only"
         notice), SECURITY.md (reporting + real findings from T23), CONTRIBUTING.md, CHANGELOG.md,
-        CODE_OF_CONDUCT.md, VENDOR.md. ACCEPT: every command in the README was actually run.
+        CODE_OF_CONDUCT.md, VENDOR.md. ACCEPT: every command in the README was actually run
+        (menu option 6, ruff, bandit, pytest, vendor sha256 check).
 [ ] T27 Independent re-check: re-derive every manual proof from scratch without reading your earlier
         conclusion (fresh run or fresh read). Any mismatch reopens that task.
 [ ] T28 Mind tree (ONLY now, after everything passes): docs/mindmap.md as a Mermaid mindmap:

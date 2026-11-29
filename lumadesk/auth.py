@@ -122,7 +122,8 @@ def create_user(
 
 
 ENV_USER = "LUMADESK_ADMIN_USER"
-ENV_PASS = "LUMADESK_ADMIN_PASSWORD"  # nosec B105 - an environment variable name, not a secret
+# This constant is the environment variable *name*, not a secret value.
+ENV_PASS = "LUMADESK_ADMIN_PASSWORD"  # nosec B105
 
 
 def ensure_first_admin(
