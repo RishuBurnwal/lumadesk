@@ -1,0 +1,56 @@
+===P1=== 
+monitors: [{'left': 0, 'top': 0, 'width': 1920, 'height': 1080}, {'left': 0, 'top': 0, 'width': 1920, 'height': 1080, 'is_primary': True, 'name': 'Generic PnP Monitor', 'unique_id': '\\\\?\\DISPLAY#BOE08D5#4&303e90ba&0&UID8388688#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}'}]
+frame size: Size(width=1920, height=1080) raw bytes: 8294400
+bbox: 0 0 1920 1080
+PASS
+===P2=== 
+SetProcessDpiAwareness(2) ret=0 (0=S_OK)
+GetDpiForSystem: 120
+SM_CXSCREEN/SM_CYSCREEN: 1920 1080
+pynput position setter exact: 10/10
+PASS
+===P3=== 
+frame: 1600 x 900
+Pillow      median 3.30 ms (min 3.01, max 90.09) out=89607 bytes
+simplejpeg  median 6.41 ms (min 4.41, max 8.67) out=110456 bytes
+faster: Pillow (3.11 ms diff)
+PASS (benchmark completed; Pillow chosen because simplejpeg pulls numpy, banned by D23)
+===P4=== 
+spawned: True pid: 21356
+raw: '\x1b[1t\x1b[c\x1b[?1004h\x1b[?9001h\x1b[?7l\x1b[?7hhello\r\n'
+isalive: False iseof: True
+PASS
+===P5=== 
+OWASP baseline: m=19456 KiB t=2 p=1
+m=19456 KiB t=2 p=1 hash=54.5ms verify=64.1ms prefix=$argon2id$
+PASS baseline verify 64ms <= 500ms -> keep OWASP baseline
+CHOSEN: (19456, 2, 1)
+===P6=== 
+token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ ...
+decoded: {'sub': 'alice', 'iat': 1795910668, 'exp': 1795910728, 'jti': 'abc'}
+none token: eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJhbGljZSIsImlhdCI6MTc5NTkxMDY2OCwiZXhwIjoxNzk1OTEwNzI4LCJqdGkiOiJ4In0.
+none rejected: InvalidAlgorithmError The specified alg value is not allowed
+tamper rejected: DecodeError
+PASS
+===P7=== 
+OpenVPN TAP-Windows6           up=False 169.254.188.85/255.255.0.0
+Local Area Connection* 1       up=False 169.254.123.43/255.255.0.0
+Local Area Connection* 2       up=False 169.254.7.214/255.255.0.0
+Wi-Fi                          up=True 10.119.88.73/255.255.255.0
+OpenVPN Data Channel Offload   up=False 169.254.74.22/255.255.0.0
+Loopback Pseudo-Interface 1    up=True 127.0.0.1/255.0.0.0
+PASS
+===P9=== 
+cloudflared: NOT INSTALLED
+ngrok api 4040: URLError
+ngrok api 4041: URLError
+ngrok api 4042: URLError
+ngrok api 4043: URLError
+ngrok api 4044: URLError
+ngrok api 4045: URLError
+SKIP ngrok agent not running (binary installed: True)
+===P8=== 
+started: True True ports: 63785 63786
+health a: {'ok': True, 'tag': 'a'} health b: {'ok': True, 'tag': 'b'}
+ws echo: b'echo:\x00\x01\x02hello'
+PASS
