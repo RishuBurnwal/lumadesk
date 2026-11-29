@@ -3,11 +3,14 @@
 No command-line flags: every setting is chosen from the menu. If the script is started
 with an interpreter that lacks the runtime dependencies (for example the system Python
 instead of the project venv), it re-executes itself with the project venv automatically.
+On a brand-new checkout with no venv it offers the complete setup first, so this file is
+the only thing you need to run.
 """
 
 from __future__ import annotations
 
 import asyncio
+import getpass
 import importlib.util
 
 # Re-executes this script under the project venv.
@@ -18,6 +21,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 REQUIRED_MODULES = ("uvicorn", "starlette", "mss", "pynput", "jwt", "psutil", "argon2", "PIL")
+DEFAULT_REPO = "https://github.com/RishuBurnwal/lumadesk"
 
 
 def _missing_modules() -> list[str]:
@@ -33,6 +37,14 @@ def _project_venv_python() -> Path | None:
     return None
 
 
+def _reexec_in_venv(venv: Path) -> int:
+    # Fixed interpreter + this script, no shell.
+    completed = subprocess.run(  # nosec B603
+        [str(venv), str(Path(__file__).resolve()), *sys.argv[1:]], check=False
+    )
+    return completed.returncode
+
+
 def _ensure_runtime() -> None:
     """Re-run under the project venv when the current interpreter cannot import deps."""
     missing = _missing_modules()
@@ -41,16 +53,9 @@ def _ensure_runtime() -> None:
     venv = _project_venv_python()
     if venv is not None and Path(sys.executable).resolve() != venv.resolve():
         try:
-            # Fixed interpreter + this script, no shell.
-            completed = subprocess.run(  # nosec B603
-                [str(venv), str(Path(__file__).resolve()), *sys.argv[1:]], check=False
-            )
-        except OSError as exc:  # pragma: no cover - platform dependent
-            print(f"[lumadesk] could not switch to the project venv: {exc}", file=sys.stderr)
+            raise SystemExit(_reexec_in_venv(venv))
         except KeyboardInterrupt:  # pragma: no cover - console control event
             raise SystemExit(130) from None
-        else:
-            raise SystemExit(completed.returncode)
     print("[lumadesk] cannot start: missing Python modules: " + ", ".join(missing),
           file=sys.stderr)
     print(f"[lumadesk] current interpreter: {sys.executable}", file=sys.stderr)
@@ -59,15 +64,77 @@ def _ensure_runtime() -> None:
     raise SystemExit(1)
 
 
-_ensure_runtime()
+def _ask(prompt: str) -> str:
+    return input(prompt)
 
-import uvicorn  # noqa: E402
-from lumadesk import __version__, banner, capture, input_ctl, netinfo, server, tunnels  # noqa: E402
-from lumadesk.auth import LoginThrottle, ensure_first_admin  # noqa: E402
-from lumadesk.config import default_data_dir  # noqa: E402
-from lumadesk.db import open_db  # noqa: E402
-from lumadesk.logging_setup import get_logger, setup_logging  # noqa: E402
-from lumadesk.sessions import SessionManager, load_or_create_secret  # noqa: E402
+
+def _ask_secret(prompt: str) -> str:
+    try:
+        return getpass.getpass(prompt)
+    except (EOFError, KeyboardInterrupt):
+        raise
+    except Exception:  # noqa: BLE001 - no console available (tests, redirected input)
+        return _ask(prompt)
+
+
+def _bootstrap() -> int:
+    """Fresh checkout: run the complete setup with the standard library only, then relaunch."""
+    from lumadesk import __version__
+
+    print(f"Lumadesk {__version__} - first run")
+    print(f"  python modules missing: {', '.join(_missing_modules())}")
+    print("  There is no project venv yet.")
+    print()
+    print("  1) Complete setup (create .venv, install dependencies, choose a tunnel)")
+    print("  0) Exit")
+    try:
+        choice = _ask("option> ").strip()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return 0
+    if choice != "1":
+        return 0
+    return _complete_setup_and_relaunch()
+
+
+def _complete_setup_and_relaunch() -> int:
+    from lumadesk import setup
+    from lumadesk.config import default_data_dir
+
+    complete_setup(default_data_dir())
+    venv = setup.venv_python(setup.project_root())
+    if venv is None:
+        return 1
+    print()
+    print("  Setup finished. Relaunching Lumadesk with the project venv...")
+    try:
+        return _reexec_in_venv(venv)
+    except KeyboardInterrupt:  # pragma: no cover - console control event
+        return 130
+
+
+_BOOTSTRAP = bool(_missing_modules()) and _project_venv_python() is None
+
+if not _BOOTSTRAP:
+    _ensure_runtime()
+    import uvicorn  # noqa: E402
+    from lumadesk import (  # noqa: E402
+        __version__,
+        banner,
+        capture,
+        input_ctl,
+        netinfo,
+        server,
+        setup,
+        tunnel_settings,
+        tunnels,
+        updater,
+    )
+    from lumadesk.auth import LoginThrottle, ensure_first_admin  # noqa: E402
+    from lumadesk.config import default_data_dir  # noqa: E402
+    from lumadesk.db import open_db  # noqa: E402
+    from lumadesk.logging_setup import get_logger, setup_logging  # noqa: E402
+    from lumadesk.sessions import SessionManager, load_or_create_secret  # noqa: E402
 
 
 @dataclass
@@ -105,25 +172,6 @@ def parse_data_dir(text: str) -> str | None:
     return value or None
 
 
-def render_menu(config: RunConfig) -> str:
-    lines = [
-        f"Lumadesk {__version__} - lightweight remote support",
-        "",
-        "  1) Start remote support server",
-        f"  2) Set public port      ({config.port})",
-        f"  3) Set bind address     ({config.host})",
-        f"  4) Set tunnel           ({config.tunnel})",
-        f"  5) Set data directory   ({config.resolved_data_dir})",
-        "  6) Show version and paths",
-        "  0) Exit",
-    ]
-    return "\n".join(lines)
-
-
-def _ask(prompt: str) -> str:
-    return input(prompt)
-
-
 def _ask_validated(prompt: str, parser, current):
     while True:
         try:
@@ -134,6 +182,249 @@ def _ask_validated(prompt: str, parser, current):
         if value is None and current is not None:
             return current
         return value
+
+
+def render_menu(config: RunConfig) -> str:
+    active = tunnel_settings.active_provider(config.resolved_data_dir) or "none"
+    lines = [
+        f"Lumadesk {__version__} - lightweight remote support",
+        "",
+        "  1) Start remote support server",
+        "  2) Complete setup (install everything)",
+        "  3) Fetch and update from the repo",
+        f"  4) Tunnel settings        ({active})",
+        "  5) Network and data settings",
+        "  6) Show version and paths",
+        "  0) Exit",
+    ]
+    return "\n".join(lines)
+
+
+def render_network_menu(config: RunConfig) -> str:
+    lines = [
+        "Network and data settings",
+        "",
+        f"  1) Set public port      ({config.port})",
+        f"  2) Set bind address     ({config.host})",
+        f"  3) Set data directory   ({config.resolved_data_dir})",
+        "  0) Back",
+    ]
+    return "\n".join(lines)
+
+
+def render_tunnel_menu(data_dir: Path) -> str:
+    lines = ["Tunnel settings", ""]
+    for index, name in enumerate(tunnel_settings.PROVIDERS, start=1):
+        ok, detail = tunnel_settings.verify(data_dir, name)
+        mark = "ready" if ok else "not ready"
+        lines.append(f"  {index}) {name:<11} {mark} - {detail}")
+    lines += [
+        "  3) Select default tunnel (auto/ngrok/cloudflared/none)",
+        "  4) Verify every tunnel",
+        "  0) Back",
+    ]
+    return "\n".join(lines)
+
+
+def render_provider_menu(data_dir: Path, provider: str) -> str:
+    entry = tunnel_settings.load(data_dir)["providers"][provider]
+    ok, detail = tunnel_settings.verify(data_dir, provider)
+    lines = [
+        f"{provider} settings",
+        "",
+        f"  installed : {'yes' if tunnel_settings.installed(provider) else 'no'}",
+        f"  token     : {tunnel_settings.mask(entry['token'])}",
+        f"  enabled   : {'on' if entry['enabled'] else 'off'}",
+        f"  status    : {'ready' if ok else 'not ready'} - {detail}",
+        "",
+        "  1) Set or update token",
+        "  2) Install now",
+        "  3) Turn on/off",
+        "  4) Verify",
+        "  0) Back",
+    ]
+    return "\n".join(lines)
+
+
+def complete_setup(data_dir: Path) -> bool:
+    """Install dependencies, pick a tunnel, install it and save its token."""
+    root = setup.project_root()
+    print()
+    print("== Complete setup ==")
+    ok, detail = setup.ensure_venv(root)
+    print(f"  [{'ok' if ok else '!!'}] venv: {detail}")
+    if ok:
+        ok, detail = setup.install_requirements(root)
+        print(f"  [{'ok' if ok else '!!'}] packages: {detail}")
+
+    print()
+    print("  Tunnel to install/use:")
+    print("    1) skip (local network only)")
+    print("    2) ngrok")
+    print("    3) cloudflared")
+    choice = _ask("  tunnel> ").strip()
+    provider = {"2": "ngrok", "3": "cloudflared"}.get(choice, "")
+    if provider:
+        if not tunnel_settings.installed(provider):
+            answer = _ask(f"  install {provider} with winget now? [y/N]> ").strip().lower()
+            if answer == "y":
+                ok, detail = setup.install_tunnel(provider)
+                print(f"  [{'ok' if ok else '!!'}] {detail}")
+        if provider == "ngrok":
+            token = _ask_secret("  ngrok authtoken (empty keeps the current one)> ").strip()
+            if token:
+                tunnel_settings.set_token(data_dir, provider, token)
+                saved, detail = setup.configure_ngrok_token(
+                    tunnel_settings.token(data_dir, provider)
+                )
+                print(f"  [{'ok' if saved else '!!'}] {detail}")
+        elif provider == "cloudflared":
+            token = _ask_secret("  cloudflared token (optional, empty keeps current)> ").strip()
+            if token:
+                tunnel_settings.set_token(data_dir, provider, token)
+                print("  [ok] cloudflared token saved")
+        tunnel_settings.set_active(data_dir, provider)
+
+    print()
+    print("== Verify ==")
+    all_ok = True
+    for item, ready, detail in setup.verify_setup(data_dir):
+        all_ok = all_ok and ready
+        print(f"  [{'ok' if ready else '!!'}] {item}: {detail}")
+    return all_ok
+
+
+def tunnel_settings_menu(config: RunConfig) -> None:
+    data_dir = config.resolved_data_dir
+    while True:
+        print()
+        print(render_tunnel_menu(data_dir))
+        try:
+            choice = _ask("option> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if choice == "0":
+            return
+        if choice in ("1", "2"):
+            provider = tunnel_settings.PROVIDERS[int(choice) - 1]
+            tunnel_provider_menu(data_dir, provider)
+        elif choice == "3":
+            print("  1) auto   2) ngrok   3) cloudflared   4) none")
+            pick = _ask("default tunnel> ").strip()
+            table = {"1": "", "2": "ngrok", "3": "cloudflared", "4": ""}
+            if pick in table:
+                if pick == "4":
+                    tunnel_settings.set_active(data_dir, "")
+                    print("  default tunnel cleared")
+                else:
+                    chosen = table[pick]
+                    if chosen:
+                        tunnel_settings.set_active(data_dir, chosen)
+                        print(f"  default tunnel: {chosen}")
+                    else:
+                        print("  auto: the only installed tunnel is used, otherwise ask")
+            else:
+                print("  ! choose 1, 2, 3 or 4")
+        elif choice == "4":
+            for item, ok, detail in setup.verify_setup(data_dir):
+                print(f"  [{'ok' if ok else '!!'}] {item}: {detail}")
+        else:
+            print("  ! enter a number from the menu")
+
+
+def tunnel_provider_menu(data_dir: Path, provider: str) -> None:
+    while True:
+        print()
+        print(render_provider_menu(data_dir, provider))
+        try:
+            choice = _ask("option> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        if choice == "0":
+            return
+        if choice == "1":
+            token = _ask_secret(f"  {provider} token (empty keeps current)> ").strip()
+            if not token:
+                print("  nothing changed")
+                continue
+            tunnel_settings.set_token(data_dir, provider, token)
+            print("  token saved")
+            if provider == "ngrok":
+                ok, detail = setup.configure_ngrok_token(
+                    tunnel_settings.token(data_dir, provider)
+                )
+                print(f"  [{'ok' if ok else '!!'}] {detail}")
+        elif choice == "2":
+            ok, detail = setup.install_tunnel(provider)
+            print(f"  [{'ok' if ok else '!!'}] {detail}")
+        elif choice == "3":
+            entry = tunnel_settings.load(data_dir)["providers"][provider]
+            tunnel_settings.set_enabled(data_dir, provider, not entry["enabled"])
+            print(f"  {provider} is now {'on' if not entry['enabled'] else 'off'}")
+        elif choice == "4":
+            ok, detail = tunnel_settings.verify(data_dir, provider)
+            print(f"  [{'ok' if ok else '!!'}] {detail}")
+        else:
+            print("  ! enter a number from the menu")
+
+
+def resolve_start_tunnel(data_dir: Path) -> str:
+    """Pick the tunnel for this start: explicit, the only installed one, or ask."""
+    candidates = tunnel_settings.enabled_installed(data_dir)
+    active = tunnel_settings.active_provider(data_dir)
+    if active:
+        tunnel_settings.set_active(data_dir, active)
+        return _verified_tunnel(data_dir, active)
+    if not candidates:
+        print("  tunnel: none installed; starting on the LAN only")
+        return "none"
+    if len(candidates) == 1:
+        chosen = candidates[0]
+        tunnel_settings.set_active(data_dir, chosen)
+        print(f"  tunnel: using the only installed tunnel ({chosen})")
+        return _verified_tunnel(data_dir, chosen)
+    print(f"  multiple tunnels installed: {', '.join(candidates)}")
+    for index, name in enumerate(candidates, start=1):
+        print(f"    {index}) {name}")
+    print(f"    {len(candidates) + 1}) none (LAN only)")
+    pick = _ask("  tunnel> ").strip()
+    try:
+        index = int(pick)
+    except ValueError:
+        index = 0
+    if 1 <= index <= len(candidates):
+        chosen = candidates[index - 1]
+        tunnel_settings.set_active(data_dir, chosen)
+        return _verified_tunnel(data_dir, chosen)
+    return "none"
+
+
+def _verified_tunnel(data_dir: Path, provider: str) -> str:
+    """Use the tunnel only if its binary/token checks pass; otherwise start on the LAN."""
+    ok, detail = tunnel_settings.verify(data_dir, provider)
+    print(f"  tunnel: {detail}")
+    if not ok:
+        print("  tunnel: starting without a public URL (fix it in menu option 4)")
+        return "none"
+    return provider
+
+
+def update_menu(config: RunConfig) -> None:
+    print()
+    url = _ask(f"  repo URL [{DEFAULT_REPO}]> ").strip() or DEFAULT_REPO
+
+    def confirm(result) -> bool:
+        print("  Live GitHub vs local:")
+        for line in result.lines():
+            print(line)
+        return _ask("  apply these changes? [y/N]> ").strip().lower() == "y"
+
+    ok, detail = updater.check_and_update(setup.project_root(), url, confirm=confirm)
+    print(f"  [{'ok' if ok else '!!'}] {detail}")
+    if ok and "updated" in detail:
+        print("  restart Lumadesk to run the new code")
 
 
 async def _wait_started(servers: list[uvicorn.Server], timeout: float = 5.0) -> bool:
@@ -207,7 +498,7 @@ async def run(config: RunConfig) -> int:
                 admin_port=admin_port,
                 candidates=candidates,
                 tunnel_url=tunnel.url if tunnel else None,
-                tunnel_hint="choose option 4 in the menu",
+                tunnel_hint="open menu option 4 (tunnel settings)",
                 health_ok=health_lan,
                 local_ok=health_local,
             ),
@@ -230,6 +521,30 @@ async def run(config: RunConfig) -> int:
         db.close()
 
 
+def network_menu(config: RunConfig) -> RunConfig:
+    while True:
+        print()
+        print(render_network_menu(config))
+        try:
+            choice = _ask("option> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return config
+        if choice == "0":
+            return config
+        if choice == "1":
+            config = replace(config, port=_ask_validated("public port> ", parse_port,
+                                                         config.port))
+        elif choice == "2":
+            config = replace(config, host=_ask_validated("bind address> ", parse_host,
+                                                         config.host))
+        elif choice == "3":
+            answer = _ask(f"data directory [{config.resolved_data_dir}]> ")
+            config = replace(config, data_dir=parse_data_dir(answer))
+        else:
+            print("  ! enter a number from the menu")
+
+
 def menu() -> int:
     config = RunConfig()
     print(f"Lumadesk {__version__}")
@@ -250,6 +565,7 @@ def menu() -> int:
             return 0
         if choice == "1":
             print()
+            config = replace(config, tunnel=resolve_start_tunnel(config.resolved_data_dir))
             try:
                 asyncio.run(run(config))
             except KeyboardInterrupt:
@@ -261,22 +577,13 @@ def menu() -> int:
                 get_logger().exception("startup failed")
             continue
         if choice == "2":
-            config = replace(config, port=_ask_validated("public port> ", parse_port,
-                                                         config.port))
+            complete_setup(config.resolved_data_dir)
         elif choice == "3":
-            config = replace(config, host=_ask_validated("bind address> ", parse_host,
-                                                         config.host))
+            update_menu(config)
         elif choice == "4":
-            print("  1) none   2) ngrok   3) cloudflared")
-            table = {"1": "none", "2": "ngrok", "3": "cloudflared"}
-            answer = _ask("tunnel> ").strip()
-            if answer in table:
-                config = replace(config, tunnel=table[answer])
-            else:
-                print("  ! choose 1, 2 or 3")
+            tunnel_settings_menu(config)
         elif choice == "5":
-            answer = _ask(f"data directory [{config.resolved_data_dir}]> ")
-            config = replace(config, data_dir=parse_data_dir(answer))
+            config = network_menu(config)
         elif choice == "6":
             print(f"  version      : {__version__}")
             print(f"  data dir     : {config.resolved_data_dir}")
@@ -288,6 +595,8 @@ def menu() -> int:
 
 
 def main() -> int:
+    if _BOOTSTRAP:
+        return _bootstrap()
     return menu()
 
 
