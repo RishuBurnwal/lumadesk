@@ -22,7 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.websockets import WebSocketDisconnect
 
-from . import auth, input_ctl, rtc
+from . import auth, input_ctl, rtc, terminal
 from .config import SETTINGS_SPEC
 from .db import Database
 from .sessions import Session, SessionManager
@@ -306,7 +306,8 @@ def _approved_by_default(ctx: AppContext) -> bool:
 # --- security headers (D9) -------------------------------------------------
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' blob:; "
         "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     ),
     "X-Content-Type-Options": "nosniff",
@@ -360,6 +361,8 @@ def create_public_app(ctx: AppContext) -> FastAPI:
 
     if (WEB_DIR / "static").is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
+    if (WEB_DIR / "vendor").is_dir():
+        app.mount("/vendor", StaticFiles(directory=WEB_DIR / "vendor"), name="vendor")
 
     @app.get("/healthz")
     def healthz():
@@ -416,10 +419,16 @@ def create_public_app(ctx: AppContext) -> FastAPI:
         session = session_from_request(ctx, request)
         if session is None:
             return JSONResponse({"detail": "no session"}, status_code=401)
+        username = session.username
+        user = auth.get_user(ctx.db, username)
+        shell_enabled = bool(int(ctx.db.get_setting("shell_enabled")))
         return JSONResponse({
-            "username": session.username,
+            "username": username,
             "approved": session.approved,
             "controller": session.controller,
+            "can_shell": bool(user.can_shell) if user is not None else False,
+            "shell_enabled": shell_enabled,
+            "shells": terminal.available_shells() if shell_enabled else [],
         })
 
     @app.get("/api/rtc-config")
@@ -477,6 +486,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 })
             await link.add("viewer", websocket, session.jti)
             await link.presence()
+            shell: dict[str, terminal.TerminalSession | None] = {"session": None}
             rate_start = time.monotonic()
             rate_count = 0
             while True:
@@ -508,9 +518,20 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 elif kind in ("chat", "rtc"):
                     await _handle_link(ctx, websocket, "viewer", session.username, message,
                                        conn_id=session.jti)
+                elif kind == "shell_open":
+                    await _shell_open(ctx, websocket, session, message, shell)
+                elif kind == "shell_input":
+                    if shell["session"] is not None:
+                        shell["session"].write_b64(str(message.get("data", "")))
+                elif kind == "shell_resize":
+                    if shell["session"] is not None:
+                        shell["session"].resize(message.get("rows", 30), message.get("cols", 100))
+                elif kind == "shell_close":
+                    _shell_close(shell)
         except (RuntimeError, WebSocketDisconnect):
             pass
         finally:
+            _shell_close(shell)
             for task in (watcher, pump):
                 if task is not None:
                     task.cancel()
@@ -583,6 +604,69 @@ async def _handle_link(
         await ws.send_json({"type": "rejected", "reason": "rtc", "detail": str(exc)})
         return
     await ctx.link.signal(role, payload, conn_id=conn_id, target=target)
+
+
+def _shell_allowed(ctx: AppContext, session: Session) -> bool:
+    """Terminal access needs: host setting on, the user's can_shell permission, approval+control."""
+    if not (session.approved and session.controller):
+        return False
+    user = auth.get_user(ctx.db, session.username)
+    if user is None or not user.can_shell:
+        return False
+    return bool(int(ctx.db.get_setting("shell_enabled")))
+
+
+async def _safe_send(ws: WebSocket, payload: dict) -> None:
+    with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+        await ws.send_json(payload)
+
+
+def _shell_close(shell: dict) -> None:
+    term = shell.get("session")
+    shell["session"] = None
+    if term is not None:
+        term.close()
+
+
+async def _shell_open(
+    ctx: AppContext, ws: WebSocket, session: Session, message: dict, shell: dict
+) -> None:
+    """Spawn a whitelisted shell for this viewer (D17); one per connection."""
+    if not _shell_allowed(ctx, session):
+        await ws.send_json({"type": "shell_error", "reason": "terminal_not_allowed"})
+        return
+    _shell_close(shell)
+    name = message.get("shell") or terminal.default_shell() or ""
+    loop = asyncio.get_running_loop()
+
+    def on_output(data: bytes) -> None:
+        payload = {"type": "shell_data", "data": terminal.encode_output(data)}
+        loop.call_soon_threadsafe(lambda p=payload: asyncio.create_task(_safe_send(ws, p)))
+
+    def on_exit() -> None:
+        loop.call_soon_threadsafe(
+            lambda: asyncio.create_task(_safe_send(ws, {"type": "shell_exit"}))
+        )
+
+    try:
+        term = terminal.TerminalSession(str(name), on_output=on_output, on_exit=on_exit)
+    except ValueError as exc:
+        await ws.send_json({"type": "shell_error", "reason": str(exc),
+                            "shells": terminal.available_shells()})
+        return
+    try:
+        await asyncio.to_thread(term.start)
+    except Exception as exc:  # noqa: BLE001 - the PTY refused to start
+        await ws.send_json({"type": "shell_error", "reason": f"spawn_failed: {exc}"})
+        return
+    shell["session"] = term
+    ctx.db.audit("shell_opened", actor=session.username, detail=name)
+    await ws.send_json({
+        "type": "shell_started",
+        "shell": name,
+        "shells": terminal.available_shells(),
+        "note": terminal.shell_platform_note(),
+    })
 
 
 async def _pump_frames(
@@ -680,6 +764,8 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
 
     if (WEB_DIR / "static").is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
+    if (WEB_DIR / "vendor").is_dir():
+        app.mount("/vendor", StaticFiles(directory=WEB_DIR / "vendor"), name="vendor")
 
     @app.get("/")
     def admin_page() -> Response:

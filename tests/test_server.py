@@ -248,7 +248,9 @@ def test_session_status_reports_pending_then_approved(ctx, public):
     token, session = ctx.sessions.create("alice", approved=False)
     public.cookies.set(server.COOKIE_NAME, token)
     data = public.get("/api/session").json()
-    assert data == {"username": "alice", "approved": False, "controller": False}
+    assert data["username"] == "alice"
+    assert data["approved"] is False and data["controller"] is False
+    assert data["can_shell"] is False and data["shell_enabled"] is False
     ctx.sessions.approve(session.jti, controller=True)
     data = public.get("/api/session").json()
     assert data["approved"] is True and data["controller"] is True

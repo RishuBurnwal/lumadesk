@@ -189,6 +189,22 @@ function connect() {
       setState(`expires in ${msg.seconds}s`);
     } else if (msg.type === "pong") {
       // keep-alive only; never extends the idle timer (D6)
+    } else if (msg.type === "shell_started") {
+      if (term) {
+        term.write(`\r\n[connected: ${msg.shell} - ${msg.note}]\r\n`);
+        fitTerm();
+      }
+    } else if (msg.type === "shell_data") {
+      if (term) {
+        const bytes = Uint8Array.from(atob(msg.data), (c) => c.charCodeAt(0));
+        term.write(bytes);
+        window.__shellText = (window.__shellText || "") +
+          new TextDecoder().decode(bytes);
+      }
+    } else if (msg.type === "shell_exit") {
+      if (term) term.write("\r\n[shell exited]\r\n");
+    } else if (msg.type === "shell_error") {
+      if (term) term.write(`\r\n[error: ${msg.reason}]\r\n`);
     }
   });
 
@@ -258,6 +274,92 @@ document.addEventListener("visibilitychange", () => {
     sendStreamState();
   }
 });
+
+/* --- terminal (T21) --------------------------------------------------- */
+const termToggle = document.getElementById("terminal-toggle");
+const termPanel = document.getElementById("terminal-panel");
+const termShell = document.getElementById("terminal-shell");
+const termClose = document.getElementById("terminal-close");
+const termHost = document.getElementById("terminal");
+let term = null;
+
+function b64utf8(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+function termSend(payload) {
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(payload));
+}
+
+async function loadTerminalAvailability() {
+  try {
+    const res = await fetch("/api/session", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.approved && data.can_shell && data.shell_enabled && (data.shells || []).length) {
+      termToggle.hidden = false;
+      termShell.innerHTML = "";
+      for (const name of data.shells) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        termShell.append(option);
+      }
+    } else {
+      termToggle.hidden = true;
+    }
+  } catch (err) {
+    // terminal stays hidden when the session cannot be read
+  }
+}
+
+function fitTerm() {
+  if (!term || termPanel.hidden) return;
+  const cols = Math.max(20, Math.floor(termHost.clientWidth / 8));
+  const rows = Math.max(5, Math.floor(termHost.clientHeight / 17));
+  term.resize(cols, rows);
+  termSend({ type: "shell_resize", rows, cols });
+}
+
+function ensureTerm() {
+  if (term || !window.Terminal) return term;
+  term = new window.Terminal({
+    convertEol: true,
+    fontSize: 13,
+    cursorBlink: true,
+    theme: { background: "#0b1220", foreground: "#e2e8f0" },
+  });
+  term.open(termHost);
+  window.__term = term;
+  term.onData((text) => termSend({ type: "shell_input", data: b64utf8(text) }));
+  return term;
+}
+
+function closeTerminalUi() {
+  termSend({ type: "shell_close" });
+  termPanel.hidden = true;
+  termToggle.textContent = "Open terminal";
+}
+
+if (termToggle) {
+  termToggle.addEventListener("click", () => {
+    if (termPanel.hidden) {
+      ensureTerm();
+      termPanel.hidden = false;
+      termToggle.textContent = "Terminal open";
+      termSend({ type: "shell_open", shell: termShell.value });
+      setTimeout(fitTerm, 60);
+    } else {
+      closeTerminalUi();
+    }
+  });
+  termClose.addEventListener("click", closeTerminalUi);
+  window.addEventListener("resize", fitTerm);
+  loadTerminalAvailability();
+}
 
 connect();
 

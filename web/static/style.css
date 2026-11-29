@@ -150,3 +150,14 @@ a.button {
 }
 a.button:hover { background: #2f6fd6; }
 .table td:nth-child(4) { color: #9aa3b2; }
+
+/* --- viewer terminal (T21) ------------------------------------------- */
+.term-section { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.term-panel { display: flex; flex-direction: column; gap: 8px; }
+.term-toolbar { display: flex; gap: 8px; align-items: center; }
+.term-toolbar select { flex: 1; }
+.term-host {
+  height: 260px; width: 100%; background: #0b1220; border-radius: 8px; padding: 4px;
+  overflow: hidden;
+}
+.term-host .xterm { height: 100%; }

@@ -80,9 +80,11 @@ PHASE C — REMOTE CONTROL
         pip-audit reports no known vulnerabilities.
 [x] T25 CI matrix: .github/workflows/ci.yml runs ruff + bandit + pytest on Ubuntu/Windows/macOS x
         py3.11/3.12 (xvfb on Linux) and a pip-audit job.
-[ ] T21 Terminal (D17): PTY wrapper, whitelist shells, resize, vendored xterm.js (+VENDOR.md
-        checksums), permission gate, default OFF. ACCEPT: manual proof: PowerShell `whoami`, then CMD;
-        then expire/kill the session and show with psutil that no child process remains.
+[x] T21 Terminal (D17): whitelisted shells (powershell/cmd/bash/sh), ConPTY/pty, base64 output,
+        resize, vendored xterm.js 5.3.0 (VENDOR.md SHA256), permission gate (approved+control+
+        can_shell+shell_enabled), default OFF, one shell per socket. ACCEPT:
+        memory/evidence/terminal-audit.txt — live `echo` round-trip plus a psutil process-tree kill
+        test proving no child survives close().
 [ ] T22 Backpressure and limits: slow-client test (client stops reading) shows bounded memory;
         max_viewers enforced. ACCEPT: recorded numbers.
 

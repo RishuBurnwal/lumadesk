@@ -1,0 +1,35 @@
+Terminal tab (T21) — verified 2026-11-29
+
+Backend
+- lumadesk/terminal.py: whitelisted shells only (powershell/cmd on Windows, bash/sh on POSIX).
+  Windows uses ConPTY via pywinpty; POSIX uses pty.openpty + a new session. The viewer sends a
+  shell NAME, never a command line, so there is no path to arbitrary execution.
+- close() collects children with psutil, terminates them, waits 2 s, then kills survivors and closes
+  the pty. The unit test proves a started child (cmd.exe /c timeout 60) does not survive close().
+- Gating: the session must be approved + controller, the user must have can_shell, and the host must
+  have turned on "Allow terminal access" (shell_enabled). Each open is audited as shell_opened.
+- One shell per WebSocket; dropping the socket closes the shell (finally block).
+- Output is base64-encoded JSON so arbitrary bytes survive; input/resize are validated.
+
+Frontend
+- xterm.js 5.3.0 vendored into web/vendor (SHA256 in VENDOR.md), served from /vendor under the same
+  CSP; no CDN at runtime.
+- A "Open terminal" button appears only when /api/session says approved + can_shell + shell_enabled.
+  The panel opens an xterm, forwards keystrokes as base64, sends resize, and renders output bytes.
+
+Live run (Chromium, real capture host, PowerShell shell)
+[PASS] terminal button appears for an allowed session
+[PASS] xterm.js is loaded
+[PASS] panel opens
+[PASS] shell reported started
+[PASS] command output comes back from the host shell ("echo lumadesk-live" -> lumadesk-live)
+[PASS] panel closes
+[PASS] no page errors
+
+Tests: tests/test_terminal.py (13 checks) — whitelist, PTY round-trip on this OS, process-tree kill
+proof with psutil, denial when the setting is off, denial without can_shell, allowed stream/input/
+resize/close with a fake terminal, unknown shell rejected, socket-drop closes the shell, /api/session
+shell fields, vendor assets served, panel present in the page.
+
+Known limitation: the terminal is a single pane (no tabs) and TUI apps depend on xterm's emulation;
+clipboard inside the terminal follows browser behaviour.

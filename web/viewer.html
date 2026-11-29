@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lumadesk - viewer</title>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/vendor/xterm.css">
 </head>
 <body data-role="viewer">
   <header class="toolbar">
@@ -41,6 +42,17 @@
       </div>
       <span id="audio-status" class="muted-inline">audio: off</span>
       <audio id="remote-audio" autoplay></audio>
+      <div class="term-section">
+        <button id="terminal-toggle" type="button" hidden>Open terminal</button>
+        <div class="term-panel" id="terminal-panel" hidden>
+          <div class="term-toolbar">
+            <select id="terminal-shell" aria-label="shell"></select>
+            <button id="terminal-close" type="button">Close</button>
+          </div>
+          <div id="terminal" class="term-host"></div>
+          <p class="muted-inline">Runs on the host machine with the host's permissions.</p>
+        </div>
+      </div>
     </aside>
   </main>
   <dialog id="still-there">
@@ -48,6 +60,7 @@
     <p id="still-there-text" class="muted">This session will end soon because of inactivity.</p>
     <button id="still-there-ok" type="button">I'm still here</button>
   </dialog>
+  <script src="/vendor/xterm.js" defer></script>
   <script src="/static/link.js" defer></script>
   <script src="/static/viewer.js" defer></script>
 </body>
