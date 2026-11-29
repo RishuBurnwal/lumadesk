@@ -1,0 +1,194 @@
+Lumadesk 0.2.0
+
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option> 
+Network and data settings
+
+  1) Set public port      (8765)
+  2) Set bind address     (0.0.0.0)
+  3) Set data directory   (C:\Users\rishu\.lumadesk)
+  0) Back
+option> data directory [C:\Users\rishu\.lumadesk]> 
+Network and data settings
+
+  1) Set public port      (8765)
+  2) Set bind address     (0.0.0.0)
+  3) Set data directory   (C:\Users\rishu\AppData\Local\Temp\lumadesk-tunnel-1795963253)
+  0) Back
+option> 
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option> 
+Tunnel settings
+
+  1) ngrok       not ready - ngrok is installed but no token is saved
+  2) cloudflared not ready - cloudflared is not installed
+  3) Select default tunnel (auto/ngrok/cloudflared/none)
+  4) Verify every tunnel
+  0) Back
+option> 
+ngrok settings
+
+  installed : yes
+  token     : (not set)
+  enabled   : on
+  status    : not ready - ngrok is installed but no token is saved
+
+  1) Set or update token
+  2) Install now
+  3) Turn on/off
+  4) Verify
+  0) Back
+option>   ngrok token (empty keeps current)>   token saved
+  [ok] ngrok token saved
+
+ngrok settings
+
+  installed : yes
+  token     : 2ver...7890
+  enabled   : on
+  status    : ready - ngrok is installed (token 2ver...7890)
+
+  1) Set or update token
+  2) Install now
+  3) Turn on/off
+  4) Verify
+  0) Back
+option>   [ok] ngrok is installed (token 2ver...7890)
+
+ngrok settings
+
+  installed : yes
+  token     : 2ver...7890
+  enabled   : on
+  status    : ready - ngrok is installed (token 2ver...7890)
+
+  1) Set or update token
+  2) Install now
+  3) Turn on/off
+  4) Verify
+  0) Back
+option>   ngrok is now off
+
+ngrok settings
+
+  installed : yes
+  token     : 2ver...7890
+  enabled   : off
+  status    : ready - ngrok is installed (token 2ver...7890)
+
+  1) Set or update token
+  2) Install now
+  3) Turn on/off
+  4) Verify
+  0) Back
+option>   ngrok is now on
+
+ngrok settings
+
+  installed : yes
+  token     : 2ver...7890
+  enabled   : on
+  status    : ready - ngrok is installed (token 2ver...7890)
+
+  1) Set or update token
+  2) Install now
+  3) Turn on/off
+  4) Verify
+  0) Back
+option> 
+Tunnel settings
+
+  1) ngrok       ready - ngrok is installed (token 2ver...7890)
+  2) cloudflared not ready - cloudflared is not installed
+  3) Select default tunnel (auto/ngrok/cloudflared/none)
+  4) Verify every tunnel
+  0) Back
+option> 
+cloudflared settings
+
+  installed : no
+  token     : (not set)
+  enabled   : on
+  status    : not ready - cloudflared is not installed
+
+  1) Set or update token
+  2) Install now
+  3) Turn on/off
+  4) Verify
+  0) Back
+option>   [!!] cloudflared is not installed
+
+cloudflared settings
+
+  installed : no
+  token     : (not set)
+  enabled   : on
+  status    : not ready - cloudflared is not installed
+
+  1) Set or update token
+  2) Install now
+  3) Turn on/off
+  4) Verify
+  0) Back
+option> 
+Tunnel settings
+
+  1) ngrok       ready - ngrok is installed (token 2ver...7890)
+  2) cloudflared not ready - cloudflared is not installed
+  3) Select default tunnel (auto/ngrok/cloudflared/none)
+  4) Verify every tunnel
+  0) Back
+option>   1) auto   2) ngrok   3) cloudflared   4) none
+default tunnel>   default tunnel: ngrok
+
+Tunnel settings
+
+  1) ngrok       ready - ngrok is installed (token 2ver...7890)
+  2) cloudflared not ready - cloudflared is not installed
+  3) Select default tunnel (auto/ngrok/cloudflared/none)
+  4) Verify every tunnel
+  0) Back
+option> 
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option> bye
+
+tunnels.json:
+{
+  "active": "ngrok",
+  "providers": {
+    "cloudflared": {
+      "enabled": true,
+      "token": ""
+    },
+    "ngrok": {
+      "enabled": true,
+      "token": "2verify-only-token-1234567890"
+    }
+  }
+}
+token stored: True
+active ngrok: True

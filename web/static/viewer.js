@@ -173,6 +173,10 @@ function connect() {
     }
     const msg = JSON.parse(event.data);
     window.__lastMsg = msg.type;
+    if (msg.type === "rejected") {
+      window.__rejected = (window.__rejected || 0) + 1;
+      window.__lastReject = msg;
+    }
     if (window.LumadeskLink && window.LumadeskLink.handle(msg)) return;
     if (window.LumadeskTransfer && window.LumadeskTransfer.handle(msg)) return;
     if (msg.type === "hello") {
@@ -374,6 +378,7 @@ connect();
    everything else through the server-side KeyboardEvent.code whitelist. */
 function sendInput(payload) {
   if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  window.__inputSent = (window.__inputSent || 0) + 1;
   socket.send(JSON.stringify(payload));
 }
 

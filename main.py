@@ -69,11 +69,12 @@ def _ask(prompt: str) -> str:
 
 
 def _ask_secret(prompt: str) -> str:
+    """Hidden input on a real console; plain input when stdin is redirected (tests, pipes)."""
+    if not sys.stdin.isatty():
+        return _ask(prompt)
     try:
         return getpass.getpass(prompt)
-    except (EOFError, KeyboardInterrupt):
-        raise
-    except Exception:  # noqa: BLE001 - no console available (tests, redirected input)
+    except Exception:  # noqa: BLE001 - no console keyboard available
         return _ask(prompt)
 
 

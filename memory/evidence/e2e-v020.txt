@@ -1,0 +1,71 @@
+Lumadesk 0.2.0
+
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option>
+Network and data settings
+
+  1) Set public port      (8765)
+  2) Set bind address     (0.0.0.0)
+  3) Set data directory   (C:\Users\rishu\.lumadesk)
+  0) Back
+option> data directory [C:\Users\rishu\.lumadesk]>
+Network and data settings
+
+  1) Set public port      (8765)
+  2) Set bind address     (0.0.0.0)
+  3) Set data directory   (C:\Users\rishu\AppData\Local\Temp\lumadesk-e2e-1795962978)
+  0) Back
+option> public port>
+Network and data settings
+
+  1) Set public port      (8871)
+  2) Set bind address     (0.0.0.0)
+  3) Set data directory   (C:\Users\rishu\AppData\Local\Temp\lumadesk-e2e-1795962978)
+  0) Back
+option>
+Lumadesk 0.2.0 - lightweight remote support
+
+  1) Start remote support server
+  2) Complete setup (install everything)
+  3) Fetch and update from the repo
+  4) Tunnel settings        (ngrok)
+  5) Network and data settings
+  6) Show version and paths
+  0) Exit
+option>
+  tunnel: ngrok is installed but no token is saved
+  tunnel: starting without a public URL (fix it in menu option 4)
+Lumadesk 0.2.0 - remote support is ready
+
+  Local    : http://localhost:8871
+  Network  : http://10.119.88.73:8871   (primary)
+  Tunnel   : not available (open menu option 4 (tunnel settings))
+
+  Admin (local only): http://127.0.0.1:8872
+
+  Firewall self-check: PASS (host can reach its own /healthz)
+  WARNING: plain HTTP - traffic is not encrypted. Use a tunnel (menu option 4) for internet access.
+
+  Press Ctrl+C to stop and return to the menu.
+[PASS] viewer sees its own name
+[PASS] second viewer sees its own name
+[PASS] host sessions table lists both names
+[PASS] host presence lists both names
+[PASS] Ravi chat reaches host with name
+[PASS] Ravi chat reaches Sita with name
+[PASS] host chat reaches both viewers
+[PASS] special keys are sent without rejection
+[PASS] terminal button is visible
+[PASS] powershell and cmd are offered ['powershell', 'cmd']
+[PASS] PowerShell runs a command
+[PASS] CMD runs a command
+[PASS] no page errors []
+RESULT: PASS
