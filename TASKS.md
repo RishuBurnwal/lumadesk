@@ -45,7 +45,7 @@ PHASE B — CORE
         wrong Origin are refused; (e) Secure flag absent on http, present on forwarded https.
 [x] T13 Login/logout end-to-end with the public login page. ACCEPT: manual proof from a second
         browser/device on the LAN URL (MANUAL-PENDING if not possible).
-[ ] T14 Idle timeout end-to-end: set timeout=1 min in settings, stay idle, see warning at T-60s,
+[x] T14 Idle timeout end-to-end: set timeout=1 min in settings, stay idle, see warning at T-60s,
         see forced logout; change timeout live and see it apply. ACCEPT: evidence with timestamps.
 [ ] T15 Admin UI (settings, users, sessions list/revoke, "disconnect all"). ACCEPT: manual
         screenshots; bounds tests reject invalid values server-side.

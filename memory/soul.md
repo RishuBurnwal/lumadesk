@@ -4,10 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T13 — login/logout end-to-end (2026-11-29). 20 server tests + live HTTP proof.
+T14 — idle timeout end-to-end (2026-11-29). 6 timeout tests + live timers proof.
 
 ## Next task
-T14 — idle/absolute timeout end-to-end (sweeper + "Still there?").
+T15 — admin UI (settings, users, sessions, disconnect all) with server-side bounds.
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

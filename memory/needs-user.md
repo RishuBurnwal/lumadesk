@@ -13,3 +13,10 @@ Steps for you:
 cloudflared is not installed. Steps for you:
 1. Install: `winget install Cloudflare.cloudflared` (or download from Cloudflare).
 2. Run Lumadesk with `--tunnel cloudflared`; banner should print an https://*.trycloudflare.com URL.
+
+### M3 — T13 second-device login proof
+Login/logout is proven over real HTTP on localhost (memory/evidence/T13.txt). A phone/other PC on
+the LAN is not available to the agent. Steps for you:
+1. Start Lumadesk on the host PC.
+2. On another device open the "Network" URL from the banner, sign in, confirm the viewer page, then
+   sign out and confirm you land back on /login.

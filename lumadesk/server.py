@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import ipaddress
+import json
 import socket
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +24,40 @@ from .sessions import Session, SessionManager
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 COOKIE_NAME = "rl_session"
+EXPIRY_CHECK_SECONDS = 1.0
+SWEEP_SECONDS = 5.0
+WS_CLOSE_EXPIRED = 4000
+
+
+class SessionHub:
+    """jti -> live WebSockets, so the sweeper can kick expired sessions (D6)."""
+
+    def __init__(self) -> None:
+        self._conns: dict[str, set[WebSocket]] = {}
+        self._lock = asyncio.Lock()
+
+    async def add(self, jti: str, ws: WebSocket) -> None:
+        async with self._lock:
+            self._conns.setdefault(jti, set()).add(ws)
+
+    async def remove(self, jti: str, ws: WebSocket) -> None:
+        async with self._lock:
+            conns = self._conns.get(jti)
+            if conns is not None:
+                conns.discard(ws)
+                if not conns:
+                    self._conns.pop(jti, None)
+
+    async def send_json(self, jti: str, payload: dict) -> None:
+        for ws in list(self._conns.get(jti, ())):
+            with contextlib.suppress(RuntimeError):
+                await ws.send_json(payload)
+
+    async def close_jti(self, jti: str, code: int = WS_CLOSE_EXPIRED,
+                        reason: str = "session expired") -> None:
+        for ws in list(self._conns.get(jti, ())):
+            with contextlib.suppress(RuntimeError):
+                await ws.close(code=code, reason=reason)
 
 
 @dataclass
@@ -143,7 +181,20 @@ def _apply_security_headers(response: Response) -> Response:
 
 # --- public app (D1) -------------------------------------------------------
 def create_public_app(ctx: AppContext) -> FastAPI:
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    hub = SessionHub()
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        task = asyncio.create_task(_sweeper(ctx, hub))
+        try:
+            yield
+        finally:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+    app.state.hub = hub
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
@@ -212,15 +263,61 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             await websocket.close(code=1008)
             return
         await websocket.accept()
+        await hub.add(session.jti, websocket)
+        watcher = asyncio.create_task(_watch_expiry(ctx, hub, websocket, token, session.jti))
         # Streaming/input handling is added in T17-T19.
         await websocket.send_json({"type": "hello", "jti": session.jti})
         try:
             while True:
-                await websocket.receive_text()
+                raw = await websocket.receive_text()
+                try:
+                    message = json.loads(raw)
+                except ValueError:
+                    continue
+                kind = message.get("type") if isinstance(message, dict) else None
+                if kind == "ping":
+                    await websocket.send_json({"type": "pong"})  # never extends idle (D6)
+                elif kind in ("activity", "still_here"):
+                    ctx.sessions.touch(session.jti)
+                    await websocket.send_json({"type": "pong"})
         except (RuntimeError, WebSocketDisconnect):
             pass
+        finally:
+            watcher.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await watcher
+            await hub.remove(session.jti, websocket)
 
     return app
+
+
+async def _watch_expiry(
+    ctx: AppContext, hub: SessionHub, ws: WebSocket, token: str, jti: str
+) -> None:
+    """Warn 60 s before idle expiry, then close and revoke (D6)."""
+    while True:
+        await asyncio.sleep(EXPIRY_CHECK_SECONDS)
+        stored = ctx.sessions.get(jti)
+        if stored is not None and ctx.sessions.seconds_until_idle_expiry(stored) <= 0:
+            ctx.sessions.revoke(jti)
+            ctx.db.audit("session_expired", actor=stored.username, detail="idle")
+            await hub.close_jti(jti)
+            return
+        session = ctx.sessions.verify(token)
+        if session is None:
+            await hub.close_jti(jti)
+            return
+        remaining = ctx.sessions.seconds_until_idle_expiry(session)
+        if remaining <= 60:
+            await ws.send_json({"type": "expiring", "seconds": max(0, int(remaining))})
+
+
+async def _sweeper(ctx: AppContext, hub: SessionHub) -> None:
+    while True:
+        await asyncio.sleep(SWEEP_SECONDS)
+        for expired in ctx.sessions.sweep():
+            await hub.close_jti(expired.jti)
+            ctx.db.audit("session_expired", actor=expired.username, detail="idle or absolute")
 
 
 # --- admin app (D9) --------------------------------------------------------

@@ -26,3 +26,15 @@ button:hover { background: #2f6fd6; }
 button:disabled { opacity: .55; cursor: default; }
 .error { color: #f87171; font-size: 13px; min-height: 18px; margin: 10px 0 0; }
 .status { color: #9aa3b2; font-size: 13px; margin-top: 10px; }
+.toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 14px; background: #171a21; border-bottom: 1px solid #232936;
+}
+.toolbar button { width: auto; margin: 0; padding: 7px 14px; font-size: 13px; }
+#stage { display: grid; place-items: center; min-height: calc(100vh - 52px); background: #05070b; }
+#screen { max-width: 100%; max-height: calc(100vh - 52px); image-rendering: pixelated; background: #000; }
+dialog {
+  border: 1px solid #2b3140; border-radius: 12px; background: #171a21; color: #e8eaf0;
+  padding: 22px; width: min(320px, 90vw);
+}
+dialog h2 { margin: 0 0 6px; font-size: 18px; }

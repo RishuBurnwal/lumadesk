@@ -1,0 +1,30 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 6 items
+
+tests\test_timeouts.py ......                                            [100%]
+
+============================== warnings summary ===============================
+tests\test_timeouts.py:10
+  C:\Users\rishu\Desktop\Remote control\tests\test_timeouts.py:10: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 6 passed, 1 warning in 3.95s =========================
+===RUFF=== 
+All checks passed!
+===LIVE-TIMERS=== 
+[lumadesk] created first admin 'alice' from environment variables
+[06:06:01] login 200, session cookie yes
+[06:06:01] ws open, hello={"type":"hello","jti":"abd9ac7c194d4dc1bcab8db6f6fa8076"}
+[06:06:03] 3 pings sent -> last_activity unchanged: True (1795912561.736 vs 1795912561.736)
+[06:06:03] session backdated to ~5 s of idle time left
+[06:06:03] server -> {"type":"pong"} (+0.0s)
+[06:06:03] server -> {"type":"expiring","seconds":2} (+0.4s)
+[06:06:04] server -> {"type":"expiring","seconds":1} (+1.5s)
+[06:06:05] server -> {"type":"expiring","seconds":0} (+2.5s)
+[06:06:06] server closed ws: code=4000 reason='session expired' (+3.5s)
+[06:06:06] sessions left in DB: 0; audit has session_expired: True

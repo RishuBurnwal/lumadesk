@@ -113,3 +113,16 @@
 - (c) Existing files extended (server.py, login.js, tests). No new module.
 - (d) Could be wrong: open redirect. safe_next rejects scheme, "//", backslash, CR/LF; covered by
       11 bad-input parametrized cases + a live 200/redirect "/" proof.
+
+## T14
+- (a) Approach: SessionHub (jti -> sockets) + per-socket expiry watcher (1 s) + app-lifespan sweeper
+      (5 s). ping => pong only; still_here/activity => touch().
+- (b) Alternative: browser-only countdown timer — rejected, server must enforce (client clock lies).
+- (c) New: tests/test_timeouts.py; WS dialog added to viewer.html/viewer.js.
+- (d) Doubts found and fixed:
+  - TestClient only runs the lifespan when entered as a context manager; without it the sweeper
+    never started (test fell through to the 30 s watcher). Fixture now enters the client.
+  - The watcher called verify() first, which deletes the expired row, so the idle branch never ran
+    and no audit event was written. Now the stored row is checked before verify().
+- (e) Proved live: pings leave last_activity untouched; expiring 2,1,0 then close 4000 at +3.5 s;
+    0 sessions left; audit has session_expired.
