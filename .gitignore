@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Tooling
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.bandit/
+
+# Agent/tool internals (not part of the product)
+.ohmyagent/
+.claude/
+.agents/
+
+# Lumadesk runtime data (never commit)
+.lumadesk/
+**/config.db
+**/config.db-*
+**/secret.key
+**/logs/*.log*
+*.log
+
+# Scratch (throwaway proof scripts are deleted, but ignore strays)
+memory/scratch/
