@@ -110,17 +110,22 @@ PHASE D — HARDENING AND SHIP
         notice), SECURITY.md (reporting + real findings from T23), CONTRIBUTING.md, CHANGELOG.md,
         CODE_OF_CONDUCT.md, VENDOR.md. ACCEPT: every command in the README was actually run
         (menu option 6, ruff, bandit, pytest, vendor sha256 check).
-[ ] T27 Independent re-check: re-derive every manual proof from scratch without reading your earlier
+[x] T27 Independent re-check: re-derive every manual proof from scratch without reading your earlier
         conclusion (fresh run or fresh read). Any mismatch reopens that task.
-[ ] T28 Mind tree (ONLY now, after everything passes): docs/mindmap.md as a Mermaid mindmap:
+        ACCEPT: memory/evidence/t27-recheck.txt (9/9 fresh live checks) plus clipboard-files-audit.txt.
+[x] T28 Mind tree (ONLY now, after everything passes): docs/mindmap.md as a Mermaid mindmap:
         modules, data flow (browser -> public listener -> auth -> session -> stream/input/terminal),
         admin listener, settings map, security layers. Verify each node against real code with grep.
         graphify is optional; if it is not installed, skip it, do not install anything for this.
-[ ] T29 Publish: scan the working tree and git history for secrets (grep for key/token/password
+        ACCEPT: every node checked against the real modules/routes with grep.
+[x] T29 Publish: scan the working tree and git history for secrets (grep for key/token/password
         patterns, check .gitignore covers data dir/db/logs); if I gave a repo URL use it, else
         `gh repo create <name> --public --source=. --remote=origin` (if gh is missing or not logged
         in, print the exact command and put it in memory/needs-user.md); push, tag v0.1.0, create a
         release. ACCEPT: real `git log --oneline` and the repo URL.
-[ ] T30 Final report in Hinglish: what was built (with evidence paths), what was verified and what
+        ACCEPT: memory/evidence/publish.txt — 105 tracked files / 30 commits scanned, no secrets;
+        https://github.com/RishuBurnwal/lumadesk (public, default main), tag + release v0.1.0.
+[x] T30 Final report in Hinglish: what was built (with evidence paths), what was verified and what
         was rejected, MANUAL-PENDING checklist for me, BLOCKED items, known limitations, remaining
         risks, and a simple real-life-example explanation of how login, session and idle expiry work.
+        ACCEPT: memory/evidence/final-report.md.

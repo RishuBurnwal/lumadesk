@@ -1,0 +1,25 @@
+Publish — 2026-11-29
+
+Secret scan (working tree + full history)
+  tracked files              : 105
+  data-dir files tracked     : none (secret.key / config.db / logs / transfers are gitignored)
+  private-key / token hits   : none
+  commits scanned            : 30
+  pattern hits in history    : none
+
+Repository
+  URL              : https://github.com/RishuBurnwal/lumadesk
+  visibility       : PUBLIC
+  default branch   : main
+  release          : https://github.com/RishuBurnwal/lumadesk/releases/tag/v0.1.0
+  tag              : v0.1.0 (annotated, pushed)
+
+Branch history at publish time (git log --oneline):
+  dccc384 docs: add architecture mind map and T27 recheck evidence
+  16561bc feat: prove bounded backpressure for slow viewers
+  ba286f2 docs: add README, SECURITY, CONTRIBUTING, CHANGELOG, code of conduct
+  111e647 feat: clipboard relay and HTTP file transfers
+  1714b7b feat: terminal tab with whitelisted shells
+  a9b1e28 security: harden listeners, headers, websockets and inputs
+  0f5a6b1 feat: robustness pass for approvals, audio and live UI
+  ...
