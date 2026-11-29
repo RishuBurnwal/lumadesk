@@ -6,6 +6,8 @@ import argparse
 import sys
 
 from lumadesk import __version__
+from lumadesk.auth import ensure_first_admin
+from lumadesk.db import open_db
 
 DESCRIPTION = (
     "Lumadesk - lightweight open-source remote support. "
@@ -47,9 +49,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    # Runtime wiring (config, servers, capture) is added in later tasks.
-    print(f"lumadesk {__version__}: port={args.port} host={args.host} tunnel={args.tunnel}")
-    return 0
+    db = open_db(args.data_dir)
+    try:
+        ensure_first_admin(db)
+        # Server wiring (banner, two listeners, capture) is added in later tasks.
+        print(f"lumadesk {__version__}: port={args.port} host={args.host} tunnel={args.tunnel}")
+        return 0
+    finally:
+        db.close()
 
 
 if __name__ == "__main__":

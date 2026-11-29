@@ -4,10 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T03 — Feasibility proofs (2026-11-29). All PASS except P9 = SKIP/MANUAL-PENDING (tunnels).
+T06 — First-run admin creation + password policy (2026-11-29).
 
 ## Next task
-T04 — Scaffold (tree, pyproject, LICENSE, main.py --help, ruff).
+T07 — netinfo pure functions + tests.
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

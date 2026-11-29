@@ -5,9 +5,9 @@ PHASE A — SETUP AND PROOFS
         available tools (git, gh, pip, ngrok, cloudflared, node), display type (Windows desktop /
         X11 / Wayland / headless). Create branch feat/initial-release. Create SPEC.md, TASKS.md,
         memory/ files. ACCEPT: memory/tools-status.md contains real command outputs.
-[ ] T02 Create venv, install pinned deps with platform markers. ACCEPT: pip freeze saved; an import
+[x] T02 Create venv, install pinned deps with platform markers. ACCEPT: pip freeze saved; an import
         smoke test of every dependency prints OK (pywinpty only on Windows).
-[ ] T03 Feasibility proofs, each a throwaway script in memory/scratch/ printing PASS/FAIL, results
+[x] T03 Feasibility proofs, each a throwaway script in memory/scratch/ printing PASS/FAIL, results
         in memory/verified-commands.md, then delete the scripts: P1 mss grab one frame and print
         size; P2 DPI awareness + pynput move cursor +10px and read it back (headless: SKIP and
         say why); P3 JPEG encode benchmark Pillow vs simplejpeg on a real frame (ms per frame);
@@ -17,12 +17,12 @@ PHASE A — SETUP AND PROOFS
         presence (SKIP if not installed). ACCEPT: table of PASS/FAIL/SKIP with real numbers.
 
 PHASE B — CORE
-[ ] T04 Scaffold: minimal tree, pyproject.toml, requirements.txt, .gitignore (data dir, db, logs,
+[x] T04 Scaffold: minimal tree, pyproject.toml, requirements.txt, .gitignore (data dir, db, logs,
         venv, evidence screenshots are allowed), LICENSE (MIT). ACCEPT: `python main.py --help`
         prints usage; ruff passes.
-[ ] T05 Config + DB (D21): data dir, SQLite WAL, tables users, sessions, settings, audit_log,
+[x] T05 Config + DB (D21): data dir, SQLite WAL, tables users, sessions, settings, audit_log,
         default settings with server-side bounds. ACCEPT: unit tests for defaults, bounds, persistence.
-[ ] T06 First-run admin creation: console prompt (hidden input) when no users exist; if no TTY use
+[x] T06 First-run admin creation: console prompt (hidden input) when no users exist; if no TTY use
         env var for one-time creation. Length rule D4. ACCEPT: test creates user, DB holds an
         Argon2id hash (starts with $argon2id$), no plaintext anywhere (grep proof).
 [ ] T07 netinfo (D19) as pure functions + tests with a fake interface dict (docker/vbox/wsl

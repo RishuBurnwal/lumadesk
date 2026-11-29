@@ -25,3 +25,25 @@
   - uvicorn 0.55 blocks SIGINT if two servers install handlers; P8 subclasses Server with a nullcontext
     capture_signals(). We will reuse that pattern for the real two-listener server (T12).
   - mss 10.x: use `mss.MSS()` (the `mss.mss()` alias is deprecated).
+
+## T04
+- (a) Approach: single `main.py` with argparse + tiny `lumadesk/__init__.py`; pyproject for metadata/ruff.
+- (b) Alternative: click/typer — rejected, stdlib argparse is enough (D23, ponytail).
+- (c) New files: main.py, lumadesk/__init__.py, pyproject.toml, LICENSE — required by T04.
+- (d) Could be wrong: pyproject references packages that don't exist yet; fine, only metadata.
+
+## T05
+- (a) Approach: settings spec (default+lo+hi+kind) in config.py; Database in db.py with WAL + one
+      connection + threading.Lock; settings cached and refreshed on every write.
+- (b) Alternative: SQLAlchemy — rejected, stdlib sqlite3 is enough for this schema.
+- (c) New files: lumadesk/config.py, lumadesk/db.py, tests/test_config_db.py.
+- (d) Could be wrong: cache drift if another process writes the DB. Single-process design (D22) makes
+      that impossible; documented.
+
+## T06
+- (a) Approach: auth.py holds Argon2 params + password/username policy + user CRUD + first-run.
+- (b) Alternative: separate users.py — rejected, it would be a tiny file (D "merge modules if tiny").
+- (c) New files: lumadesk/auth.py, tests/test_auth_users.py. main.py extended to open the DB.
+- (d) Could be wrong: writing plaintext password somewhere (logs/DB). Proved with a byte scan of the
+      whole data dir: password absent, `$argon2id$` present (memory/evidence/T06.txt).
+- Note: dummy hash is lazy (function) so --help does not pay 55 ms.
