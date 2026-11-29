@@ -66,6 +66,90 @@ class SessionHub:
                 await ws.close(code=code, reason=reason)
 
 
+class LinkHub:
+    """Text chat and WebRTC signalling between the host console and viewers (T23).
+
+    Host sockets come from the localhost admin app, viewer sockets from the public app;
+    the server only relays, so no audio ever passes through it.
+    """
+
+    MAX_TEXT = 2000
+    MAX_SDP = 200_000
+    MAX_CANDIDATE = 4000
+
+    def __init__(self) -> None:
+        self._hosts: set[WebSocket] = set()
+        self._viewers: set[WebSocket] = set()
+        self._lock = asyncio.Lock()
+
+    async def add(self, role: str, ws: WebSocket) -> None:
+        async with self._lock:
+            self._sockets(role).add(ws)
+
+    async def remove(self, role: str, ws: WebSocket) -> None:
+        async with self._lock:
+            self._sockets(role).discard(ws)
+
+    def _sockets(self, role: str) -> set[WebSocket]:
+        return self._hosts if role == "host" else self._viewers
+
+    def viewer_count(self) -> int:
+        return len(self._viewers)
+
+    def host_online(self) -> bool:
+        return bool(self._hosts)
+
+    @staticmethod
+    async def _send(targets: set[WebSocket], payload: dict) -> None:
+        for ws in list(targets):
+            with contextlib.suppress(RuntimeError):
+                await ws.send_json(payload)
+
+    async def chat(self, role: str, actor: str, text: str) -> None:
+        await self._send(self._hosts | self._viewers,
+                         {"type": "chat", "from": role, "actor": actor, "text": text})
+
+    async def signal(self, role: str, payload: dict) -> None:
+        targets = self._hosts if role == "viewer" else self._viewers
+        await self._send(targets, payload)
+
+    async def presence(self) -> None:
+        await self._send(self._hosts, {"type": "peer", "viewers": self.viewer_count()})
+        await self._send(self._viewers, {"type": "host", "online": self.host_online()})
+
+
+def validate_chat(message: dict) -> str:
+    text = message.get("text")
+    if not isinstance(text, str):
+        raise ValueError("chat text must be a string")
+    text = text.strip()
+    if not text:
+        raise ValueError("chat text is empty")
+    if len(text) > LinkHub.MAX_TEXT:
+        raise ValueError(f"chat text is longer than {LinkHub.MAX_TEXT} characters")
+    return text
+
+
+def validate_rtc(message: dict) -> dict:
+    kind = message.get("kind")
+    if kind in ("offer", "answer"):
+        sdp = message.get("sdp")
+        if not isinstance(sdp, str) or not sdp:
+            raise ValueError("rtc offer/answer needs an sdp string")
+        if len(sdp) > LinkHub.MAX_SDP:
+            raise ValueError("rtc sdp is too large")
+        return {"type": "rtc", "kind": kind, "sdp": sdp}
+    if kind == "candidate":
+        candidate = message.get("candidate")
+        if candidate is not None:
+            if not isinstance(candidate, dict):
+                raise ValueError("rtc candidate must be an object or null")
+            if len(json.dumps(candidate)) > LinkHub.MAX_CANDIDATE:
+                raise ValueError("rtc candidate is too large")
+        return {"type": "rtc", "kind": "candidate", "candidate": candidate}
+    raise ValueError("rtc kind must be offer, answer or candidate")
+
+
 @dataclass
 class AppContext:
     db: Database
@@ -77,6 +161,7 @@ class AppContext:
     hub: SessionHub | None = None  # shared with the admin app so revoke can close sockets
     engine: object | None = None  # capture.CaptureEngine when this platform can stream
     input_ctl: object | None = None  # input_ctl.InputController
+    link: LinkHub | None = None  # shared host<->viewer chat/audio relay
 
 
 # --- request helpers (D2, D7) ---------------------------------------------
@@ -203,6 +288,8 @@ def _apply_security_headers(response: Response) -> Response:
 def create_public_app(ctx: AppContext) -> FastAPI:
     hub = ctx.hub if ctx.hub is not None else SessionHub()
     ctx.hub = hub
+    link = ctx.link if ctx.link is not None else LinkHub()
+    ctx.link = link
     viewer_count = 0
     viewer_lock = asyncio.Lock()
 
@@ -313,6 +400,8 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                     "type": "no_capture",
                     "message": "screen sharing is not available on this platform",
                 })
+            await link.add("viewer", websocket)
+            await link.presence()
             while True:
                 raw = await websocket.receive_text()
                 try:
@@ -327,6 +416,8 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                     await websocket.send_json({"type": "pong"})
                 elif kind in ("mouse", "wheel", "key", "combo"):
                     await _handle_input(ctx, websocket, session, message)
+                elif kind in ("chat", "rtc"):
+                    await _handle_link(ctx, websocket, "viewer", session.username, message)
         except (RuntimeError, WebSocketDisconnect):
             pass
         finally:
@@ -336,6 +427,9 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                     with contextlib.suppress(asyncio.CancelledError):
                         await task
             await hub.remove(session.jti, websocket)
+            if ctx.link is not None:
+                await ctx.link.remove("viewer", websocket)
+                await ctx.link.presence()
             async with viewer_lock:
                 viewer_count -= 1
                 if ctx.engine is not None:
@@ -369,6 +463,29 @@ async def _handle_input(
         await ws.send_json({"type": "rejected", "reason": "inject_failed", "detail": str(exc)})
         return
     ctx.sessions.touch(session.jti)
+
+
+async def _handle_link(
+    ctx: AppContext, ws: WebSocket, role: str, actor: str, message: dict
+) -> None:
+    """Relay chat text and WebRTC signalling; both sides only ever see validated data."""
+    if ctx.link is None:
+        await ws.send_json({"type": "rejected", "reason": "link_unavailable"})
+        return
+    if message.get("type") == "chat":
+        try:
+            text = validate_chat(message)
+        except ValueError as exc:
+            await ws.send_json({"type": "rejected", "reason": "chat", "detail": str(exc)})
+            return
+        await ctx.link.chat(role, actor, text)
+        return
+    try:
+        payload = validate_rtc(message)
+    except ValueError as exc:
+        await ws.send_json({"type": "rejected", "reason": "rtc", "detail": str(exc)})
+        return
+    await ctx.link.signal(role, payload)
 
 
 async def _pump_frames(ctx: AppContext, ws: WebSocket) -> None:
@@ -419,6 +536,8 @@ async def _sweeper(ctx: AppContext, hub: SessionHub) -> None:
 # --- admin app (D9) --------------------------------------------------------
 def create_admin_app(ctx: AppContext) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    link = ctx.link if ctx.link is not None else LinkHub()
+    ctx.link = link
     allowed_hosts = {
         f"localhost:{ctx.admin_port}",
         f"127.0.0.1:{ctx.admin_port}",
@@ -449,9 +568,39 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
     def healthz():
         return {"ok": True, "admin": True}
 
+    if (WEB_DIR / "static").is_dir():
+        app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
+
     @app.get("/")
     def admin_page() -> Response:
         return FileResponse(ADMIN_PAGE)
+
+    @app.websocket("/ws/host")
+    async def ws_host(websocket: WebSocket) -> None:
+        """Local host console: chat + WebRTC signalling partner for the viewer."""
+        host = websocket.headers.get("host", "")
+        origin = websocket.headers.get("origin", "")
+        if host not in allowed_hosts or not origin or origin_host(origin) != host_only(host):
+            await websocket.close(code=1008)
+            return
+        await websocket.accept()
+        await link.add("host", websocket)
+        try:
+            await websocket.send_json({"type": "hello", "role": "host"})
+            await link.presence()
+            while True:
+                raw = await websocket.receive_text()
+                try:
+                    message = json.loads(raw)
+                except ValueError:
+                    continue
+                if isinstance(message, dict) and message.get("type") in ("chat", "rtc"):
+                    await _handle_link(ctx, websocket, "host", "host", message)
+        except (RuntimeError, WebSocketDisconnect):
+            pass
+        finally:
+            await link.remove("host", websocket)
+            await link.presence()
 
     # --- settings ---------------------------------------------------------
     @app.get("/api/settings")

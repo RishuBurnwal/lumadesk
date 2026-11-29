@@ -61,6 +61,9 @@ PHASE C — REMOTE CONTROL
 [x] T19 Input (D15,D16): schema-validated messages, coordinate mapping, mouse, keys, scroll,
         toolbar, view_only enforced server-side. ACCEPT: automated schema/view-only tests; manual
         proof: click 4 screen corners accurately and type text into Notepad/editor remotely.
+[x] T19b Chat + full-duplex audio between the local host console and the viewer, plus the admin
+        static-file fix that had left the host page unstyled/broken. ACCEPT: live two-browser proof
+        (chat both ways, audio bytes both ways) in memory/evidence/sites-chat-audio.txt.
 [ ] T20 Consent + indicator + kill switch (D10). ACCEPT: manual proof: approve, deny, 60 s timeout
         deny, Disconnect button, Ctrl+C ends all sessions.
 [ ] T21 Terminal (D17): PTY wrapper, whitelist shells, resize, vendored xterm.js (+VENDOR.md

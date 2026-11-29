@@ -6,13 +6,28 @@
   <title>Lumadesk - admin</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body class="admin">
+<body class="admin" data-role="host">
   <header class="toolbar">
     <strong>Lumadesk admin</strong>
     <span class="status" id="status">ready</span>
   </header>
 
   <main class="admin-grid">
+    <section class="panel">
+      <h2>Remote chat <span id="link-state" class="muted-inline">connecting...</span></h2>
+      <div id="chat-log" class="chat-log" aria-live="polite"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-text" placeholder="Message the viewer..." autocomplete="off" maxlength="2000">
+        <button id="chat-send" type="submit">Send</button>
+      </form>
+      <div class="audio-row">
+        <button id="audio-toggle" type="button">Enable audio</button>
+        <button id="audio-mute" type="button" disabled>Mute mic</button>
+      </div>
+      <span id="audio-status" class="muted-inline">audio: off</span>
+      <audio id="remote-audio" autoplay></audio>
+    </section>
+
     <section class="panel">
       <h2>Settings</h2>
       <form id="settings-form">
@@ -61,6 +76,7 @@
       </table>
     </section>
   </main>
+  <script src="/static/link.js" defer></script>
   <script src="/static/admin.js" defer></script>
 </body>
 </html>

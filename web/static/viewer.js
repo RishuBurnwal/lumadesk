@@ -82,6 +82,7 @@ function handleBinary(data) {
 socket.binaryType = "blob";
 socket.addEventListener("open", () => {
   setState("connected");
+  if (window.LumadeskLink) window.LumadeskLink.attach(socket);
   setInterval(() => {
     if (socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify({ type: "ping" }));
@@ -95,6 +96,7 @@ socket.addEventListener("message", (event) => {
     return;
   }
   const msg = JSON.parse(event.data);
+  if (window.LumadeskLink && window.LumadeskLink.handle(msg)) return;
   if (msg.type === "hello") {
     setState("waiting for video stream");
   } else if (msg.type === "frame") {
@@ -114,6 +116,7 @@ socket.addEventListener("message", (event) => {
 });
 
 socket.addEventListener("close", (event) => {
+  if (window.LumadeskLink) window.LumadeskLink.disconnect();
   if (event.code === 4000 || event.code === 1008) {
     setState("session ended");
     window.location.href = "/login?next=/";
@@ -173,7 +176,14 @@ const SENT_CODES = new Set([
   "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
 ]);
 
+function typingInPage(event) {
+  const el = event.target;
+  return Boolean(el) && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" ||
+    el.isContentEditable);
+}
+
 window.addEventListener("keydown", (event) => {
+  if (typingInPage(event)) return;  // chat/forms type locally, not on the remote machine
   if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
     sendInput({ type: "key", key: event.key, action: "press" });
     event.preventDefault();
@@ -186,6 +196,7 @@ window.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("keyup", (event) => {
+  if (typingInPage(event)) return;
   if (SENT_CODES.has(event.code)) {
     sendInput({ type: "key", code: event.code, action: "up" });
     event.preventDefault();

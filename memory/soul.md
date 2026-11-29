@@ -4,10 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T19 — mouse/keyboard/scroll input (2026-11-29). 32 input tests + real Chromium proof: 4 probe
-corners clicked within 2 px and "hello lumadesk 123" typed into the probe window.
-Follow-up fix (same day): `python main.py` crashed on the system Python 3.15 (argon2/mss/pynput
-missing). main.py now self-boots into .venv and exposes a numbered menu only (no CLI flags).
+T19b — chat + full-duplex audio (2026-11-29). Host console and viewer talk through the server
+(/ws/host on the admin listener, /ws on the public one); text chat and WebRTC audio verified in two
+live Chromium pages (audio bytes flowed both ways). Also fixed the admin app not mounting /static,
+which had left the host page unstyled and its JS dead.
 
 ## Next task
 T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disconnect, Ctrl+C.
@@ -32,6 +32,11 @@ T20 — consent + indicator + kill switch (D10): approve/deny/60 s timeout, Disc
   Every option is chosen in the menu; there are no CLI flags to document or remember.
 - `python` on PATH is 3.15 without deps; main.py detects missing modules and re-runs itself via
   `.venv\Scripts\python.exe` (subprocess.run), so the plain command works from any shell.
+- Link relay: LinkHub holds host sockets (admin /ws/host) and viewer sockets (public /ws); chat is
+  broadcast to both roles, WebRTC offer/answer/candidate goes to the opposite role. Host always
+  offers; the viewer only opens its mic after its own Enable-audio click.
+- The viewer keyboard handler must ignore INPUT/TEXTAREA/contenteditable targets, else typing in
+  the chat box is injected into the remote machine and Enter never submits the form.
 
 ## Open problems
 - P9: cloudflared not installed (SKIP); ngrok agent not running (binary present). T08 real check = MANUAL-PENDING.

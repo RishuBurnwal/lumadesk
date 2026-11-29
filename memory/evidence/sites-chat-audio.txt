@@ -1,0 +1,23 @@
+=== PYTEST tests (all) (exit 0) ===
+........................................................................ [ 41%]
+........................................................................ [ 82%]
+..............................                                           [100%]
+============================== warnings summary ===============================
+tests\test_admin.py:7
+  C:\Users\rishu\Desktop\Remote control\tests\test_admin.py:7: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=== RUFF (exit 0) ===
+All checks passed!
+=== LIVE TWO-BROWSER PROOF (exit 0) ===
+[lumadesk] created first admin 'alice' from environment variables
+host: title Lumadesk - admin | bg rgb(15, 17, 21) | errors [] | bad responses []
+viewer url: http://127.0.0.1:19101/ | errors []
+host link state: viewer connected
+audio host connected: True | viewer connected: True | states connected connected
+audio bytes received host: 4837 viewer: 4647
+host chat log: alice: hello from the client | viewer sent: 1 | host received: 1
+viewer chat log: alice: hello from the clienthost: hello from the host
+host console errors: [] | viewer errors: []
+RESULT: PASS

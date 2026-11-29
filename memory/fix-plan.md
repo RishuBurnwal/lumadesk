@@ -215,3 +215,26 @@
 - (e) Live proof memory/evidence/main-menu-run.txt + main-menu-login.png: driven through the menu
       (data dir + port), server ready, healthz/viewer/admin/login all 200, from both the venv and
       the plain `python` command (auto re-exec).
+
+## T19b chat + full-duplex audio
+- (a) Approach: a LinkHub on the server relays only. Host sockets arrive on the admin listener
+      (/ws/host, localhost-only, host+origin checked); viewer sockets are the existing public /ws.
+      Chat is broadcast to both roles; WebRTC offer/answer/candidate is relayed to the opposite
+      role. Audio is one RTCPeerConnection with both microphones, so it is full duplex and never
+      touches the server.
+- (b) Alternative: a separate audio WebSocket carrying PCM — rejected: WebRTC already handles
+      echo, jitter and codecs, and the server stays a thin relay.
+- (c) New: web/static/link.js (shared chat+audio client), tests/test_link.py; admin.html/viewer.html
+      panels, admin.js host socket, viewer.js routing, style.css chat layout.
+- (d) Bugs found by the live two-browser proof:
+  - The admin app never mounted /static, so the host page loaded unstyled with dead JS (404 JSON).
+    Mounted StaticFiles before the routes; added a test for the three assets.
+  - link.js presence was sent before "hello", breaking every existing viewer test's first frame.
+    Hello/no_capture now go first, then presence.
+  - viewer.js's global keydown injected chat typing into the remote machine and swallowed Enter,
+    so chat never submitted. It now ignores INPUT/TEXTAREA/contenteditable targets.
+  - The viewer must not auto-open the mic when the host offers; the offer is stored and shown as
+    "click Enable audio", and processed after that click.
+- (e) Live proof memory/evidence/sites-chat-audio.txt + host-console.png + viewer-chat.png: both
+      pages 200 with no console errors, video streaming, host sees "viewer connected", chat in both
+      directions, WebRTC state connected with audio bytesReceived > 0 on both sides.

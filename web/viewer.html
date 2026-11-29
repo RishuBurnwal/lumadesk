@@ -6,7 +6,7 @@
   <title>Lumadesk - viewer</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
+<body data-role="viewer">
   <header class="toolbar">
     <span class="status">
       <span id="conn-state">connecting...</span>
@@ -22,12 +22,27 @@
   </header>
   <main id="stage">
     <canvas id="screen" width="1280" height="720"></canvas>
+    <aside class="chat-panel">
+      <h2>Chat</h2>
+      <div id="chat-log" class="chat-log" aria-live="polite"></div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-text" placeholder="Message the host..." autocomplete="off" maxlength="2000">
+        <button id="chat-send" type="submit">Send</button>
+      </form>
+      <div class="audio-row">
+        <button id="audio-toggle" type="button">Enable audio</button>
+        <button id="audio-mute" type="button" disabled>Mute mic</button>
+      </div>
+      <span id="audio-status" class="muted-inline">audio: off</span>
+      <audio id="remote-audio" autoplay></audio>
+    </aside>
   </main>
   <dialog id="still-there">
     <h2>Still there?</h2>
     <p id="still-there-text" class="muted">This session will end soon because of inactivity.</p>
     <button id="still-there-ok" type="button">I'm still here</button>
   </dialog>
+  <script src="/static/link.js" defer></script>
   <script src="/static/viewer.js" defer></script>
 </body>
 </html>

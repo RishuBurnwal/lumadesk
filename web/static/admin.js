@@ -201,7 +201,39 @@ document.getElementById("audit-filter").addEventListener("submit", (event) => {
   });
 });
 
+/* --- host console link (chat + audio) ----------------------------------- */
+const linkState = document.getElementById("link-state");
+
+function connectHostLink() {
+  const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(`${proto}//${window.location.host}/ws/host`);
+  if (window.LumadeskLink) window.LumadeskLink.attach(socket);
+  socket.addEventListener("open", () => {
+    if (linkState) linkState.textContent = "online";
+  });
+  socket.addEventListener("message", (event) => {
+    if (typeof event.data !== "string") return;
+    let message;
+    try {
+      message = JSON.parse(event.data);
+    } catch (err) {
+      return;
+    }
+    if (window.LumadeskLink) window.LumadeskLink.handle(message);
+    if (message.type === "peer" && linkState) {
+      linkState.textContent = message.viewers > 0 ? "viewer connected" : "waiting for viewer";
+    }
+  });
+  socket.addEventListener("close", () => {
+    if (linkState) linkState.textContent = "offline (retrying)";
+    if (window.LumadeskLink) window.LumadeskLink.disconnect();
+    setTimeout(connectHostLink, 3000);
+  });
+  socket.addEventListener("error", () => socket.close());
+}
+
 /* --- boot --------------------------------------------------------------- */
+connectHostLink();
 guard(async () => {
   await Promise.all([loadSettings(), loadUsers(), loadSessions(), loadAudit()]);
   setStatus("ready");
