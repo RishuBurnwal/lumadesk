@@ -137,3 +137,15 @@
       (blocked), duplicate user (409), password reset also revokes that user's sessions.
 - (e) Live proof: out-of-bounds 400s, unknown key, missing header / foreign origin 403, user CRUD,
       login, session list/revoke, disconnect_all, audit events. Screenshot MANUAL-PENDING (M4).
+
+## T16
+- (a) Approach: audit stays in SQLite; admin gets /api/audit (paged by id), /api/audit/export.csv and
+      /api/audit/prune; pruning runs at startup and hourly in the sweeper using log_retention_days.
+      Operational log is a rotating file (1 MB x 3) via lumadesk/logging_setup.py.
+- (b) Alternative: log-only audit (no DB) — rejected, DB query/filter/export is trivial and WAL keeps
+      it cheap.
+- (c) New: lumadesk/logging_setup.py, tests/test_audit.py; DB.prune_audit; audit panel in the admin UI.
+- (d) Doubts: secret leakage. The login/audit paths never receive a hash or token, and the test scans
+      the raw SQLite bytes + log bytes for all passwords and the live JWT — none present.
+- (e) Live proof + memory/evidence/T16-audit.csv; prune removed a planted 5-day-old row at a 1-day
+      retention window.

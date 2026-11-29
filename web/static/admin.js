@@ -169,9 +169,41 @@ document.getElementById("disconnect-all").addEventListener("click", () => {
   });
 });
 
+/* --- audit -------------------------------------------------------------- */
+async function loadAudit() {
+  const event = document.getElementById("audit-event").value.trim();
+  const query = event ? `?event=${encodeURIComponent(event)}` : "";
+  const { entries } = await api(`/api/audit${query}`);
+  const body = document.querySelector("#audit-table tbody");
+  body.replaceChildren();
+  for (const entry of entries) {
+    const row = document.createElement("tr");
+    const cells = [
+      new Date(entry.ts * 1000).toLocaleString(),
+      entry.event,
+      entry.actor || "-",
+      entry.detail || "",
+    ];
+    for (const cell of cells) {
+      const td = document.createElement("td");
+      td.textContent = cell;
+      row.append(td);
+    }
+    body.append(row);
+  }
+}
+
+document.getElementById("audit-filter").addEventListener("submit", (event) => {
+  event.preventDefault();
+  guard(async () => {
+    await loadAudit();
+    setStatus("audit refreshed");
+  });
+});
+
 /* --- boot --------------------------------------------------------------- */
 guard(async () => {
-  await Promise.all([loadSettings(), loadUsers(), loadSessions()]);
+  await Promise.all([loadSettings(), loadUsers(), loadSessions(), loadAudit()]);
   setStatus("ready");
 });
 setInterval(() => guard(loadSessions), 5000);

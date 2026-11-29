@@ -49,7 +49,7 @@ PHASE B — CORE
         see forced logout; change timeout live and see it apply. ACCEPT: evidence with timestamps.
 [x] T15 Admin UI (settings, users, sessions list/revoke, "disconnect all"). ACCEPT: manual
         screenshots; bounds tests reject invalid values server-side.
-[ ] T16 Audit log + viewer + export + retention (D21). ACCEPT: test greps logs/DB for passwords and
+[x] T16 Audit log + viewer + export + retention (D21). ACCEPT: test greps logs/DB for passwords and
         tokens and finds none.
 
 PHASE C — REMOTE CONTROL

@@ -4,10 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T15 — admin UI + API (2026-11-29). 15 admin tests + live API proof. Screenshot MANUAL-PENDING (M4).
+T16 — audit viewer/export/retention + secret-leak scan (2026-11-29). 5 audit tests + live proof.
 
 ## Next task
-T16 — audit log viewer + export + retention (D21), with a no-secrets grep test.
+T17 — capture thread + Pillow encoder (D12–D14) with fps/CPU measurements.
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

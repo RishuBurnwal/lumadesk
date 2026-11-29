@@ -62,3 +62,12 @@ button.danger:hover { background: #991b1b; }
 .table th { color: #9aa3b2; font-weight: 600; font-size: 12px; text-transform: uppercase; }
 .table td.actions { display: flex; gap: 8px; justify-content: flex-end; }
 .table td.actions button { width: auto; margin: 0; padding: 5px 10px; font-size: 12px; }
+.panel form.row { display: flex; gap: 8px; }
+.panel form.row input { flex: 1; }
+.panel form.row button { width: auto; margin: 0; }
+a.button {
+  margin-left: auto; padding: 6px 12px; border-radius: 8px; background: #3b82f6;
+  color: #fff; font-size: 12px; font-weight: 600; text-decoration: none;
+}
+a.button:hover { background: #2f6fd6; }
+.table td:nth-child(4) { color: #9aa3b2; }

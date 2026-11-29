@@ -45,6 +45,21 @@
         <tbody></tbody>
       </table>
     </section>
+
+    <section class="panel wide">
+      <h2>
+        Audit log
+        <a class="button" href="/api/audit/export.csv" download>Export CSV</a>
+      </h2>
+      <form id="audit-filter" class="row">
+        <input id="audit-event" placeholder="filter by event (optional)" autocomplete="off">
+        <button type="submit">Refresh</button>
+      </form>
+      <table class="table" id="audit-table">
+        <thead><tr><th>When</th><th>Event</th><th>Actor</th><th>Detail</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
   </main>
   <script src="/static/admin.js" defer></script>
 </body>

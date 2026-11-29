@@ -1,0 +1,6 @@
+id,time,event,actor,detail
+1,2026-11-29T00:45:04+00:00,admin_created,alice,from environment
+2,2026-11-29T00:45:07+00:00,login_failed,alice,127.0.0.1
+3,2026-11-29T00:45:08+00:00,login_ok,alice,127.0.0.1
+4,2026-11-29T00:45:08+00:00,settings_changed,host,"{""fps"": 20}"
+5,2026-11-29T00:45:08+00:00,user_created,bob,

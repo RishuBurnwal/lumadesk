@@ -1,0 +1,33 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0
+rootdir: C:\Users\rishu\Desktop\Remote control
+configfile: pyproject.toml
+plugins: anyio-4.16.0, platformdirs-4.14.9
+collected 5 items
+
+tests\test_audit.py .....                                                [100%]
+
+============================== warnings summary ===============================
+tests\test_audit.py:8
+  C:\Users\rishu\Desktop\Remote control\tests\test_audit.py:8: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 5 passed, 1 warning in 1.87s =========================
+===RUFF=== 
+All checks passed!
+===LIVE-AUDIT=== 
+[lumadesk] created first admin 'alice' from environment variables
+login ok: 200 | token captured: True
+export: 200 text/csv; charset=utf-8
+csv rows: 5 | header: id,time,event,actor,detail
+    admin_created | alice | from environment
+    login_failed | alice | 127.0.0.1
+    login_ok | alice | 127.0.0.1
+    settings_changed | host | {"fps": 20}
+    user_created | bob | 
+filtered login_ok: 1
+prune: {'removed': 1}
+ancient_event still present: False
+log file exists: True | log lines: 2
+secrets found in DB+logs: none

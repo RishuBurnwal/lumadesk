@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import csv
+import io
 import ipaddress
 import json
 import socket
 import time
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 import uvicorn
@@ -28,6 +31,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 COOKIE_NAME = "rl_session"
 EXPIRY_CHECK_SECONDS = 1.0
 SWEEP_SECONDS = 5.0
+PRUNE_SECONDS = 3600.0
 WS_CLOSE_EXPIRED = 4000
 
 
@@ -200,6 +204,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        ctx.db.prune_audit(int(ctx.db.get_setting("log_retention_days")))
         task = asyncio.create_task(_sweeper(ctx, hub))
         try:
             yield
@@ -328,11 +333,15 @@ async def _watch_expiry(
 
 
 async def _sweeper(ctx: AppContext, hub: SessionHub) -> None:
+    next_prune = time.monotonic() + PRUNE_SECONDS
     while True:
         await asyncio.sleep(SWEEP_SECONDS)
         for expired in ctx.sessions.sweep():
             await hub.close_jti(expired.jti)
             ctx.db.audit("session_expired", actor=expired.username, detail="idle or absolute")
+        if time.monotonic() >= next_prune:
+            ctx.db.prune_audit(int(ctx.db.get_setting("log_retention_days")))
+            next_prune = time.monotonic() + PRUNE_SECONDS
 
 
 # --- admin app (D9) --------------------------------------------------------
@@ -483,6 +492,52 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
             count += 1
         ctx.db.audit("disconnect_all", detail=str(count))
         return JSONResponse({"ok": True, "revoked": count})
+
+    # --- audit log (D21) --------------------------------------------------
+    @app.get("/api/audit")
+    def audit_log(limit: int = 100, event: str = "", before_id: int = 0) -> Response:
+        limit = max(1, min(limit, 500))
+        sql = "SELECT id, ts, event, actor, detail FROM audit_log"
+        params: list[object] = []
+        where = []
+        if event:
+            where.append("event = ?")
+            params.append(event)
+        if before_id:
+            where.append("id < ?")
+            params.append(before_id)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        rows = ctx.db.query(sql, tuple(params))
+        return JSONResponse({"entries": [dict(r) for r in rows]})
+
+    @app.get("/api/audit/export.csv")
+    def audit_export() -> Response:
+        rows = ctx.db.query("SELECT id, ts, event, actor, detail FROM audit_log ORDER BY id")
+        buffer = io.StringIO()
+        writer = csv.writer(buffer, lineterminator="\n")
+        writer.writerow(["id", "time", "event", "actor", "detail"])
+        for row in rows:
+            writer.writerow([
+                row["id"],
+                datetime.fromtimestamp(row["ts"], tz=timezone.utc).isoformat(timespec="seconds"),
+                row["event"],
+                row["actor"],
+                row["detail"],
+            ])
+        return Response(
+            buffer.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="lumadesk-audit.csv"'},
+        )
+
+    @app.post("/api/audit/prune")
+    def audit_prune() -> Response:
+        removed = ctx.db.prune_audit(int(ctx.db.get_setting("log_retention_days")))
+        ctx.db.audit("audit_pruned", detail=str(removed))
+        return JSONResponse({"removed": removed})
 
     return app
 

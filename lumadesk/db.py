@@ -131,6 +131,14 @@ class Database:
             )
             self._conn.commit()
 
+    def prune_audit(self, retention_days: int) -> int:
+        """Delete audit rows older than the retention window (D21); returns rows removed."""
+        cutoff = time.time() - retention_days * 86400
+        with self._lock:
+            cur = self._conn.execute("DELETE FROM audit_log WHERE ts < ?", (cutoff,))
+            self._conn.commit()
+            return cur.rowcount
+
     def execute(self, sql: str, params: tuple = ()) -> sqlite3.Cursor:
         with self._lock:
             cur = self._conn.execute(sql, params)
