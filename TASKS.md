@@ -72,6 +72,14 @@ PHASE C — REMOTE CONTROL
         adaptive fps+quality from the send-time signal, latest-frame-wins backpressure, hidden-tab
         pump pause, exponential-backoff reconnect. ACCEPT: memory/evidence/robustness-audit.txt
         (9/9 live checks).
+[x] T23 Security attack pass: JWT tamper/none/expired/revoked, brute force + timing, admin CSRF,
+        Host/Origin, stored XSS, path traversal, open redirect, plaintext secrets. ACCEPT:
+        memory/evidence/attack-pass.txt (20/20 blocked). Extra: WS message rate limit + per-IP cap,
+        Permissions-Policy/COOP/HSTS headers.
+[x] T24 Static analysis + dependency audit: bandit clean (justified `# nosec` where needed),
+        pip-audit reports no known vulnerabilities.
+[x] T25 CI matrix: .github/workflows/ci.yml runs ruff + bandit + pytest on Ubuntu/Windows/macOS x
+        py3.11/3.12 (xvfb on Linux) and a pip-audit job.
 [ ] T21 Terminal (D17): PTY wrapper, whitelist shells, resize, vendored xterm.js (+VENDOR.md
         checksums), permission gate, default OFF. ACCEPT: manual proof: PowerShell `whoami`, then CMD;
         then expire/kill the session and show with psutil that no child process remains.

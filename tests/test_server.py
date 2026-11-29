@@ -176,6 +176,40 @@ def test_ws_unapproved_refused(ctx, public):
             ws.receive_json()
 
 
+def test_security_headers_include_policy_and_coop(public):
+    headers = public.get("/healthz").headers
+    assert "microphone=(self)" in headers["permissions-policy"]
+    assert headers["cross-origin-opener-policy"] == "same-origin"
+    assert headers["x-frame-options"] == "DENY"
+
+
+def test_ws_message_flood_is_closed(ctx, public, monkeypatch):
+    monkeypatch.setattr(server, "WS_MAX_MESSAGES_PER_SECOND", 5)
+    token, _ = ctx.sessions.create("alice", approved=True)
+    with pytest.raises(WebSocketDisconnect):
+        with public.websocket_connect(
+            "/ws", headers={"origin": WS_ORIGIN, "cookie": f"rl_session={token}"}
+        ) as ws:
+            ws.receive_json()
+            for _ in range(12):
+                ws.send_text('{"type":"ping"}')
+                ws.receive_json()
+
+
+def test_ws_connection_cap_per_ip(ctx, public, monkeypatch):
+    monkeypatch.setattr(server, "WS_MAX_PER_IP", 2)
+    ctx.db.set_setting("max_viewers", 5)
+    token, _ = ctx.sessions.create("alice", approved=True)
+    headers = {"origin": WS_ORIGIN, "cookie": f"rl_session={token}"}
+    with public.websocket_connect("/ws", headers=headers) as first:
+        first.receive_json()
+        with public.websocket_connect("/ws", headers=headers) as second:
+            second.receive_json()
+            with pytest.raises(WebSocketDisconnect):
+                with public.websocket_connect("/ws", headers=headers) as third:
+                    third.receive_json()
+
+
 def test_ws_approved_accepted(ctx, public):
     token, session = ctx.sessions.create("alice", approved=True)
     with public.websocket_connect(

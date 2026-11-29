@@ -312,12 +312,20 @@ SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "microphone=(self), camera=(), geolocation=(), display-capture=()",
 }
 
+# WebSocket abuse limits (a viewer sends mouse moves ~30/s + keys, so this is generous).
+WS_MAX_MESSAGES_PER_SECOND = 400
+WS_MAX_PER_IP = 6
 
-def _apply_security_headers(response: Response) -> Response:
+
+def _apply_security_headers(response: Response, request: Request | None = None) -> Response:
     for name, value in SECURITY_HEADERS.items():
         response.headers[name] = value
+    if request is not None and is_https(request):
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 
@@ -329,6 +337,8 @@ def create_public_app(ctx: AppContext) -> FastAPI:
     ctx.link = link
     viewer_count = 0
     viewer_lock = asyncio.Lock()
+    ws_ip_counts: dict[str, int] = {}
+    ws_ip_lock = asyncio.Lock()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -346,7 +356,7 @@ def create_public_app(ctx: AppContext) -> FastAPI:
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
-        return _apply_security_headers(await call_next(request))
+        return _apply_security_headers(await call_next(request), request)
 
     if (WEB_DIR / "static").is_dir():
         app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
@@ -443,6 +453,13 @@ def create_public_app(ctx: AppContext) -> FastAPI:
             if ctx.engine is not None:
                 ctx.engine.set_viewers(viewer_count)
 
+        socket_ip = client_ip(websocket)
+        async with ws_ip_lock:
+            if ws_ip_counts.get(socket_ip, 0) >= WS_MAX_PER_IP:
+                await websocket.close(code=1013, reason="too many connections")
+                return
+            ws_ip_counts[socket_ip] = ws_ip_counts.get(socket_ip, 0) + 1
+
         await hub.add(session.jti, websocket)
         # hello goes out before the frame pump starts, so the client always sees it first
         await websocket.send_json({"type": "hello", "jti": session.jti})
@@ -460,7 +477,18 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 })
             await link.add("viewer", websocket, session.jti)
             await link.presence()
+            rate_start = time.monotonic()
+            rate_count = 0
             while True:
+                rate_count += 1
+                if rate_count > WS_MAX_MESSAGES_PER_SECOND:
+                    now = time.monotonic()
+                    if now - rate_start < 1.0:
+                        ctx.db.audit("ws_rate_limited", actor=session.username, detail=socket_ip)
+                        await websocket.close(code=1008, reason="rate limited")
+                        break
+                    rate_start = now
+                    rate_count = 1
                 raw = await websocket.receive_text()
                 try:
                     message = json.loads(raw)
@@ -496,6 +524,12 @@ def create_public_app(ctx: AppContext) -> FastAPI:
                 viewer_count -= 1
                 if ctx.engine is not None:
                     ctx.engine.set_viewers(viewer_count)
+            async with ws_ip_lock:
+                remaining = ws_ip_counts.get(socket_ip, 1) - 1
+                if remaining > 0:
+                    ws_ip_counts[socket_ip] = remaining
+                else:
+                    ws_ip_counts.pop(socket_ip, None)
 
     return app
 
@@ -626,19 +660,19 @@ def create_admin_app(ctx: AppContext) -> FastAPI:
         host = request.headers.get("host", "")
         if host not in allowed_hosts:
             return _apply_security_headers(
-                JSONResponse({"detail": "bad host"}, status_code=403)
+                JSONResponse({"detail": "bad host"}, status_code=403), request
             )
         if request.method in ("POST", "PUT", "PATCH", "DELETE"):
             if request.headers.get("x-rl-admin") != "1":
                 return _apply_security_headers(
-                    JSONResponse({"detail": "missing X-RL-Admin"}, status_code=403)
+                    JSONResponse({"detail": "missing X-RL-Admin"}, status_code=403), request
                 )
             origin = request.headers.get("origin")
             if not origin or origin not in allowed_origins:
                 return _apply_security_headers(
-                    JSONResponse({"detail": "bad origin"}, status_code=403)
+                    JSONResponse({"detail": "bad origin"}, status_code=403), request
                 )
-        return _apply_security_headers(await call_next(request))
+        return _apply_security_headers(await call_next(request), request)
 
     @app.get("/healthz")
     def healthz():

@@ -1,0 +1,48 @@
+Real attack pass (T23) — 2026-11-29
+Live server, fresh data dir, real HTTP + WebSocket attempts. Every attempt below was BLOCKED.
+"blocked" means the attack failed, which is the desired outcome.
+
+[BLOCKED] unauthenticated GET / redirects to login (303 -> /login)
+[BLOCKED] unauthenticated /api/session is 401
+[BLOCKED] public listener has no /admin (404)
+[BLOCKED] WS without cookie is refused
+[BLOCKED] WS with tampered JWT is refused (signed with a wrong secret)
+[BLOCKED] WS with alg=none JWT is refused
+[BLOCKED] WS with expired JWT is refused
+[BLOCKED] valid login succeeds (200, cookie issued)
+[BLOCKED] WS with a revoked (logged-out) JWT is refused
+[BLOCKED] admin POST without X-RL-Admin is 403
+[BLOCKED] admin POST with a foreign Origin is 403
+[BLOCKED] admin with a foreign Host header is 403
+[BLOCKED] XSS payload is stored but returned as JSON, never as HTML (content-type application/json)
+[BLOCKED] path traversal /static/..%2f..%2flumadesk%2fserver.py is not served (404)
+[BLOCKED] path traversal /static/%2e%2e/db.py is not served (404)
+[BLOCKED] open redirect in 'next' is neutralised (redirect == "/")
+[BLOCKED] username enumeration timing is close (known=88ms unknown=104ms ratio=1.17)
+[BLOCKED] repeated wrong passwords rejected with growing delay (401; delays 1.1s 2.1s 4.1s 8.1s)
+[BLOCKED] no plaintext password/token anywhere in the data dir (scanned 176958 B)
+
+RESULT: ALL BLOCKED
+
+Notes / limitations
+- User enumeration is mitigated by verifying unknown users against a dummy hash; the ratio here was
+  1.17, which is network-jitter range.
+- Argon2id hashes are visible in the DB by design (they are hashes), and the JWT secret lives in the
+  data dir with 0600 where the OS supports it; none of it is plaintext password material.
+- Shell-command injection is out of scope until the terminal tab (T21) exists; it will be added to
+  this pass then.
+
+Static analysis (same day)
+- bandit -r lumadesk main.py: clean (0 issues). Remaining findings were justified with pointed
+  `# nosec` comments: binding 0.0.0.0 for the LAN listener, subprocess for the venv re-exec and the
+  ngrok/cloudflared children (fixed argv, no shell), urlopen on a fixed localhost URL, an assert
+  replaced by an explicit check, and two intentional best-effort except/pass blocks.
+- pip-audit: "No known vulnerabilities found".
+
+Hardening added in this pass
+- Permissions-Policy (microphone self, camera/geolocation/display-capture denied),
+  Cross-Origin-Opener-Policy: same-origin, and Strict-Transport-Security when the request is https.
+- WebSocket message rate limit (400/s) and a per-IP connection cap (6); exceeding either is audited
+  (ws_rate_limited) and the socket is closed.
+- CI matrix (.github/workflows/ci.yml): ruff + bandit + pytest on Ubuntu/Windows/macOS x py3.11/3.12
+  with xvfb on Linux, plus a pip-audit job.

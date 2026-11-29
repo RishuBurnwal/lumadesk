@@ -116,12 +116,13 @@ def create_user(
         (username, hash_password(password), int(can_control), int(can_shell), time.time()),
     )
     user = get_user(db, username)
-    assert user is not None
+    if user is None:  # pragma: no cover - the insert above just succeeded
+        raise RuntimeError("user vanished after insert")
     return user
 
 
 ENV_USER = "LUMADESK_ADMIN_USER"
-ENV_PASS = "LUMADESK_ADMIN_PASSWORD"
+ENV_PASS = "LUMADESK_ADMIN_PASSWORD"  # nosec B105 - an environment variable name, not a secret
 
 
 def ensure_first_admin(
