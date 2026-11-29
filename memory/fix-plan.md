@@ -64,3 +64,11 @@
 - (d) Could be wrong: ngrok API shape. Verified against the real ngrok 3.39.13 failure log; the API
       returned nothing because no credential, so port-match logic is covered only by mocks
       (MANUAL-PENDING M1).
+
+## T09
+- (a) Approach: banner.py pure renderer + check_health(); main wiring comes when the server exists (T12).
+- (b) Alternative: print inside main.py — rejected, keeps main.py tiny and the banner testable.
+- (c) New files: lumadesk/banner.py, tests/test_banner.py.
+- (d) Could be wrong: self-check against own LAN IP can fail due to firewall even if the server works.
+      Proved the real PASS and FAIL paths with a live uvicorn /healthz on port 8790
+      (memory/evidence/T09.txt) — FAIL correctly prints the netsh hint.

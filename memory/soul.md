@@ -4,11 +4,10 @@ Project: **Lumadesk** (data dir `~/.lumadesk`, python package `lumadesk`, entry 
 Reason for name: short, original, no similarity to UltraViewer/AnyDesk/TeamViewer.
 
 ## Last finished task
-T08 — tunnels (2026-11-29). Unit tests pass; real ngrok blocked by missing credential (M1),
-cloudflared not installed (M2).
+T09 — startup banner + health self-check (2026-11-29). Real PASS and FAIL console captures.
 
 ## Next task
-T09 — startup banner.
+T10 — auth core (threadpool, throttle, dummy hash).
 
 ## Locked technical decisions (from proofs)
 - Encoder: **Pillow** (3.30 ms/frame at 1600x900 q60; simplejpeg slower + pulls numpy).

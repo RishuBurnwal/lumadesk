@@ -29,7 +29,7 @@ PHASE B — CORE
         filtered, primary chosen). ACCEPT: tests pass.
 [x] T08 tunnels (D20): ngrok detection with mocked HTTP (port match, 4041 case, no tunnel case),
         optional child start. ACCEPT: tests pass; real ngrok check if installed else MANUAL-PENDING.
-[ ] T09 Startup banner: Local / Network / Tunnel lines, "not available" hints, HTTP/HTTPS warning,
+[x] T09 Startup banner: Local / Network / Tunnel lines, "not available" hints, HTTP/HTTPS warning,
         admin line shown separately, firewall self-check result. ACCEPT: screenshot or raw console
         capture in memory/evidence/.
 [ ] T10 Auth core (D3,D4): hasher in threadpool + semaphore, dummy-hash for unknown user,
