@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lumadesk - sign in</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="center">
+  <main class="card">
+    <h1>Lumadesk</h1>
+    <p class="muted">Remote support. Sign in to continue.</p>
+    <form id="login-form" autocomplete="on">
+      <label for="username">Username</label>
+      <input id="username" name="username" autocomplete="username" required>
+      <label for="display_name">Your name (shown to the host)</label>
+      <input id="display_name" name="display_name" maxlength="40" placeholder="client"
+             autocomplete="nickname">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+      <p id="error" class="error" role="alert"></p>
+    </form>
+  </main>
+  <script src="/static/login.js" defer></script>
+</body>
+</html>
