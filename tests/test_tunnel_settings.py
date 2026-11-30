@@ -40,19 +40,21 @@ def test_enable_and_disable(tmp_path):
 
 
 def test_active_single_installed_is_used(tmp_path, monkeypatch):
-    monkeypatch.setattr(tunnel_settings, "installed_providers", lambda: ["ngrok"])
+    monkeypatch.setattr(tunnel_settings, "installed_providers", lambda data_dir=None: ["ngrok"])
     assert tunnel_settings.active_provider(tmp_path) == "ngrok"
 
 
 def test_active_multiple_installed_requires_a_choice(tmp_path, monkeypatch):
-    monkeypatch.setattr(tunnel_settings, "installed_providers", lambda: ["ngrok", "cloudflared"])
+    monkeypatch.setattr(tunnel_settings, "installed_providers",
+                        lambda data_dir=None: ["ngrok", "cloudflared"])
     assert tunnel_settings.active_provider(tmp_path) == ""
     tunnel_settings.set_active(tmp_path, "cloudflared")
     assert tunnel_settings.active_provider(tmp_path) == "cloudflared"
 
 
 def test_active_ignores_disabled_or_missing(tmp_path, monkeypatch):
-    monkeypatch.setattr(tunnel_settings, "installed_providers", lambda: ["ngrok", "cloudflared"])
+    monkeypatch.setattr(tunnel_settings, "installed_providers",
+                        lambda data_dir=None: ["ngrok", "cloudflared"])
     tunnel_settings.set_active(tmp_path, "ngrok")
     tunnel_settings.set_enabled(tmp_path, "ngrok", False)
     # one enabled tunnel left: auto picks it instead of the disabled choice
@@ -67,13 +69,13 @@ def test_set_active_rejects_unknown(tmp_path):
 
 
 def test_verify_reports_missing_binary(tmp_path, monkeypatch):
-    monkeypatch.setattr(tunnel_settings, "installed", lambda name: False)
+    monkeypatch.setattr(tunnel_settings, "installed", lambda name, data_dir=None: False)
     ok, detail = tunnel_settings.verify(tmp_path, "ngrok")
     assert ok is False and "not installed" in detail
 
 
 def test_verify_ngrok_needs_a_token(tmp_path, monkeypatch):
-    monkeypatch.setattr(tunnel_settings, "installed", lambda name: True)
+    monkeypatch.setattr(tunnel_settings, "installed", lambda name, data_dir=None: True)
     ok, detail = tunnel_settings.verify(tmp_path, "ngrok")
     assert ok is False and "no token" in detail
     tunnel_settings.set_token(tmp_path, "ngrok", "2abcdefghijklmnop")
@@ -82,13 +84,40 @@ def test_verify_ngrok_needs_a_token(tmp_path, monkeypatch):
 
 
 def test_verify_cloudflared_needs_no_token(tmp_path, monkeypatch):
-    monkeypatch.setattr(tunnel_settings, "installed", lambda name: True)
+    monkeypatch.setattr(tunnel_settings, "installed", lambda name, data_dir=None: True)
     ok, detail = tunnel_settings.verify(tmp_path, "cloudflared")
     assert ok is True
 
 
 def test_describe_marks_active(tmp_path, monkeypatch):
-    monkeypatch.setattr(tunnel_settings, "installed_providers", lambda: ["ngrok"])
+    monkeypatch.setattr(tunnel_settings, "installed_providers", lambda data_dir=None: ["ngrok"])
     tunnel_settings.set_token(tmp_path, "ngrok", "2abcdefghijklmnop")
     lines = tunnel_settings.describe(tmp_path)
     assert any("ngrok" in line and "*active*" in line for line in lines)
+def test_managed_binary_is_used_when_not_on_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(tunnel_settings.shutil, "which", lambda name: None)
+    binary = tmp_path / "bin" / "ngrok.exe"
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"MZ")
+    assert tunnel_settings.binary_path("ngrok", tmp_path) == str(binary)
+    assert tunnel_settings.installed("ngrok", tmp_path) is True
+    assert tunnel_settings.installed_providers(tmp_path) == ["ngrok"]
+
+
+def test_managed_binary_needs_a_data_dir(tmp_path, monkeypatch):
+    monkeypatch.setattr(tunnel_settings.shutil, "which", lambda name: None)
+    binary = tmp_path / "bin" / "ngrok.exe"
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"MZ")
+    assert tunnel_settings.binary_path("ngrok") is None
+    assert tunnel_settings.installed("ngrok") is False
+
+
+def test_verify_accepts_managed_binary_with_token(tmp_path, monkeypatch):
+    monkeypatch.setattr(tunnel_settings.shutil, "which", lambda name: None)
+    binary = tmp_path / "bin" / "ngrok.exe"
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"MZ")
+    tunnel_settings.set_token(tmp_path, "ngrok", "2abcdefghijklmnop")
+    ok, detail = tunnel_settings.verify(tmp_path, "ngrok")
+    assert ok is True and "token" in detail

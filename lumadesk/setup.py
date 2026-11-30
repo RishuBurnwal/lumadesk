@@ -7,14 +7,21 @@ instead of raising, so the menu can show it and continue.
 from __future__ import annotations
 
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
 import sys
+import urllib.request
+import zipfile
 from pathlib import Path
 
 REQUIRED_MODULES = ("uvicorn", "starlette", "mss", "pynput", "jwt", "psutil", "argon2", "PIL")
 WINGET_IDS = {"ngrok": "Ngrok.Ngrok", "cloudflared": "Cloudflare.cloudflared"}
+# Official release locations used when winget is unavailable.
+NGROK_WIN_URL = "https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-windows-amd64.zip"
+CLOUDFLARED_WIN_URL = ("https://github.com/cloudflare/cloudflared/releases/latest/download/"
+                       "cloudflared-windows-amd64.exe")
 
 
 def project_root() -> Path:
@@ -71,11 +78,41 @@ def install_requirements(
     return True, "dependencies installed"
 
 
-def install_tunnel(provider: str, *, runner=subprocess.run) -> tuple[bool, str]:
-    """Try winget on Windows; otherwise print the official install command."""
+def download_tunnel(provider: str, data_dir: Path | str, *, opener=urllib.request.urlopen
+                    ) -> tuple[bool, str]:
+    """Fetch the official Windows binary into <data dir>/bin when winget cannot install it."""
+    from . import tunnel_settings
+
     if provider not in WINGET_IDS:
         return False, f"unknown tunnel {provider!r}"
-    if shutil.which(provider):
+    target_dir = tunnel_settings.managed_dir(data_dir)
+    try:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        if provider == "ngrok":
+            with opener(NGROK_WIN_URL, timeout=60) as resp:  # nosec B310 - fixed https URL
+                blob = resp.read()
+            with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+                member = next(name for name in archive.namelist()
+                              if name.lower().endswith("ngrok.exe"))
+                binary = target_dir / "ngrok.exe"
+                binary.write_bytes(archive.read(member))
+        else:
+            binary = target_dir / "cloudflared.exe"
+            with opener(CLOUDFLARED_WIN_URL, timeout=120) as resp:  # nosec B310 - fixed https
+                binary.write_bytes(resp.read())
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+        return False, f"download failed: {exc}"
+    return True, f"{provider} downloaded to {binary}"
+
+
+def install_tunnel(provider: str, data_dir: Path | str | None = None, *,
+                   runner=subprocess.run) -> tuple[bool, str]:
+    """winget on Windows, then a direct download into the data dir; hints elsewhere."""
+    from . import tunnel_settings
+
+    if provider not in WINGET_IDS:
+        return False, f"unknown tunnel {provider!r}"
+    if tunnel_settings.installed(provider, data_dir):
         return True, f"{provider} is already installed"
     if os.name != "nt":
         hint = {
@@ -83,21 +120,31 @@ def install_tunnel(provider: str, *, runner=subprocess.run) -> tuple[bool, str]:
             "cloudflared": "brew install cloudflared",
         }[provider]
         return False, f"install it with: {hint}"
-    if shutil.which("winget") is None:
-        return False, "winget is not available; install it from the Microsoft Store"
-    # Fixed package id from WINGET_IDS, no shell.
-    result = runner(  # nosec B603
-        ["winget", "install", "--id", WINGET_IDS[provider], "-e", "--silent",
-         "--accept-source-agreements", "--accept-package-agreements"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
-        return False, (result.stderr or result.stdout or "winget failed").strip()[:400]
-    return True, f"{provider} installed (restart the terminal if it is not on PATH yet)"
+    winget_error = ""
+    if shutil.which("winget") is not None:
+        # Fixed package id from WINGET_IDS, no shell.
+        result = runner(  # nosec B603
+            ["winget", "install", "--id", WINGET_IDS[provider], "-e", "--silent",
+             "--accept-source-agreements", "--accept-package-agreements"],
+            capture_output=True, text=True,
+        )
+        if result.returncode == 0:
+            return True, (f"{provider} installed (restart the terminal if it is not on PATH yet)")
+        winget_error = (result.stderr or result.stdout or "winget failed").strip()[:200]
+    if data_dir is None:
+        return False, ("winget is not available; install it from the Microsoft Store"
+                       if not winget_error else f"winget failed: {winget_error}")
+    ok, detail = download_tunnel(provider, data_dir)
+    if ok:
+        return True, detail
+    return False, f"{detail} (winget: {winget_error})" if winget_error else detail
 
 
-def configure_ngrok_token(token: str, *, runner=subprocess.run) -> tuple[bool, str]:
-    exe = shutil.which("ngrok")
+def configure_ngrok_token(token: str, data_dir: Path | str | None = None, *,
+                          runner=subprocess.run) -> tuple[bool, str]:
+    from . import tunnel_settings
+
+    exe = tunnel_settings.binary_path("ngrok", data_dir)
     if exe is None:
         return False, "ngrok is not installed"
     if not token:

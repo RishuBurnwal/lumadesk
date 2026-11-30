@@ -128,3 +128,33 @@ def test_start_ngrok_gives_up_and_stops(monkeypatch):
 def test_start_ngrok_missing_binary(monkeypatch):
     monkeypatch.setattr(tunnels.shutil, "which", lambda name: None)
     assert tunnels.start_ngrok(8765) is None
+
+
+def test_start_ngrok_uses_explicit_exe(monkeypatch):
+    calls = []
+    proc = FakeProc()
+    monkeypatch.setattr(tunnels.subprocess, "Popen",
+                        lambda argv, **kw: calls.append(argv) or proc)
+    url = tunnels.start_ngrok(8765, exe="C:/bin/ngrok.exe",
+                              fetch=lambda u: {"tunnels": [_tunnel("http://localhost:8765")]},
+                              sleep=lambda s: None)
+    assert url is not None and calls[0][0] == "C:/bin/ngrok.exe"
+
+
+def test_detect_prefers_the_managed_binary(tmp_path, monkeypatch):
+    from lumadesk import tunnel_settings
+
+    binary = tmp_path / "bin" / "ngrok.exe"
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"MZ")
+    monkeypatch.setattr(tunnel_settings.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tunnels, "ngrok_url", lambda port: None)
+    started = {}
+
+    def fake_start(port, exe=None, **kwargs):
+        started["exe"] = exe
+        return None
+
+    monkeypatch.setattr(tunnels, "start_ngrok", fake_start)
+    assert tunnels.detect(8765, "ngrok", tmp_path) is None
+    assert started["exe"] == str(binary)

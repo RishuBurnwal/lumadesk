@@ -91,6 +91,82 @@ def test_install_tunnel_unknown():
     assert ok is False and "unknown" in detail
 
 
+def test_install_tunnel_downloads_when_winget_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(setup.os, "name", "nt")
+    monkeypatch.setattr(setup.shutil, "which", lambda name: None)
+    monkeypatch.setattr(setup, "download_tunnel", lambda provider, data_dir: (True, "saved"))
+    assert setup.install_tunnel("ngrok", tmp_path) == (True, "saved")
+
+
+def test_install_tunnel_falls_back_to_download_after_winget_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(setup.os, "name", "nt")
+    monkeypatch.setattr(setup.shutil, "which",
+                        lambda name: "winget" if name == "winget" else None)
+    monkeypatch.setattr(setup, "download_tunnel", lambda provider, data_dir: (True, "saved"))
+    ok, _ = setup.install_tunnel("ngrok", tmp_path,
+                                 runner=lambda argv, **kw: Result(1, err="boom"))
+    assert ok is True
+
+
+def test_install_tunnel_reports_both_failures(tmp_path, monkeypatch):
+    monkeypatch.setattr(setup.os, "name", "nt")
+    monkeypatch.setattr(setup.shutil, "which",
+                        lambda name: "winget" if name == "winget" else None)
+    monkeypatch.setattr(setup, "download_tunnel", lambda provider, data_dir: (False, "no net"))
+    ok, detail = setup.install_tunnel("ngrok", tmp_path,
+                                      runner=lambda argv, **kw: Result(1, err="boom"))
+    assert ok is False and "no net" in detail and "winget" in detail
+
+
+def test_download_tunnel_ngrok_unzips(tmp_path):
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("ngrok.exe", b"MZ-binary")
+    payload = buffer.getvalue()
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return payload
+
+    ok, detail = setup.download_tunnel("ngrok", tmp_path, opener=lambda url, timeout: Response())
+    assert ok is True and "ngrok.exe" in detail
+    assert (tmp_path / "bin" / "ngrok.exe").read_bytes() == b"MZ-binary"
+
+
+def test_download_tunnel_cloudflared_writes_exe(tmp_path):
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b"MZ-cf"
+
+    ok, _ = setup.download_tunnel("cloudflared", tmp_path,
+                                  opener=lambda url, timeout: Response())
+    assert ok is True
+    assert (tmp_path / "bin" / "cloudflared.exe").read_bytes() == b"MZ-cf"
+
+
+def test_download_tunnel_reports_network_error(tmp_path):
+    def opener(url, timeout):
+        raise OSError("offline")
+
+    ok, detail = setup.download_tunnel("ngrok", tmp_path, opener=opener)
+    assert ok is False and "download failed" in detail
+
+
 def test_configure_ngrok_token(monkeypatch):
     monkeypatch.setattr(setup.shutil, "which", lambda name: "C:/ngrok.exe")
     calls = []

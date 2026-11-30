@@ -3,6 +3,23 @@
 All notable changes to Lumadesk are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/) and the project uses semantic versioning.
 
+## [0.2.3] - 2026-11-30
+
+### Added
+
+- **Tunnel install works without winget.** If `winget` is missing or the package install fails,
+  Complete setup and the per-tunnel screen download the official ngrok/cloudflared Windows binary
+  into `<data dir>\bin` and use it directly. Version detection and tunnel start resolve that
+  managed binary too, so nothing else needs to be on PATH.
+- Setup asks for the ngrok authtoken right after installing and applies it with
+  `ngrok config add-authtoken` (the token is also kept in `tunnels.json`, never printed).
+- Tests for the download fallback, managed-binary lookup and dual-failure reporting.
+
+### Changed
+
+- The install prompt no longer says "with winget" and passes the data dir so a download fallback
+  is possible.
+
 ## [0.2.2] - 2026-11-29
 
 ### Changed

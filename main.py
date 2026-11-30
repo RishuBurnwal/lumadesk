@@ -234,7 +234,7 @@ def render_provider_menu(data_dir: Path, provider: str) -> str:
     lines = [
         f"{provider} settings",
         "",
-        f"  installed : {'yes' if tunnel_settings.installed(provider) else 'no'}",
+        f"  installed : {'yes' if tunnel_settings.installed(provider, data_dir) else 'no'}",
         f"  token     : {tunnel_settings.mask(entry['token'])}",
         f"  enabled   : {'on' if entry['enabled'] else 'off'}",
         f"  status    : {'ready' if ok else 'not ready'} - {detail}",
@@ -269,17 +269,17 @@ def complete_setup(data_dir: Path) -> bool:
     choice = _ask("  tunnel> ").strip()
     provider = {"2": "ngrok", "3": "cloudflared"}.get(choice, "")
     if provider:
-        if not tunnel_settings.installed(provider):
-            answer = _ask(f"  install {provider} with winget now? [y/N]> ").strip().lower()
+        if not tunnel_settings.installed(provider, data_dir):
+            answer = _ask(f"  install {provider} now? [y/N]> ").strip().lower()
             if answer == "y":
-                ok, detail = setup.install_tunnel(provider)
+                ok, detail = setup.install_tunnel(provider, data_dir)
                 print(f"  [{'ok' if ok else '!!'}] {detail}")
         if provider == "ngrok":
             token = _ask_secret("  ngrok authtoken (empty keeps the current one)> ").strip()
             if token:
                 tunnel_settings.set_token(data_dir, provider, token)
                 saved, detail = setup.configure_ngrok_token(
-                    tunnel_settings.token(data_dir, provider)
+                    tunnel_settings.token(data_dir, provider), data_dir
                 )
                 print(f"  [{'ok' if saved else '!!'}] {detail}")
         elif provider == "cloudflared":
@@ -357,11 +357,11 @@ def tunnel_provider_menu(data_dir: Path, provider: str) -> None:
             print("  token saved")
             if provider == "ngrok":
                 ok, detail = setup.configure_ngrok_token(
-                    tunnel_settings.token(data_dir, provider)
+                    tunnel_settings.token(data_dir, provider), data_dir
                 )
                 print(f"  [{'ok' if ok else '!!'}] {detail}")
         elif choice == "2":
-            ok, detail = setup.install_tunnel(provider)
+            ok, detail = setup.install_tunnel(provider, data_dir)
             print(f"  [{'ok' if ok else '!!'}] {detail}")
         elif choice == "3":
             entry = tunnel_settings.load(data_dir)["providers"][provider]
@@ -486,7 +486,7 @@ async def run(config: RunConfig) -> int:
             return 1
 
         if config.tunnel != "none":
-            tunnel = tunnels.detect(public_port, config.tunnel)
+            tunnel = tunnels.detect(public_port, config.tunnel, config.resolved_data_dir)
 
         candidates = netinfo.collect()
         primary = next((c.address for c in candidates if c.primary), "127.0.0.1")

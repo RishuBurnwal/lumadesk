@@ -106,10 +106,13 @@ pane, so the password/consent prompt appears there:
 
 ### Tunnels
 
-To reach a machine that is not on your LAN, install [ngrok](https://ngrok.com/) or
+To reach a machine that is not on your LAN, pick [ngrok](https://ngrok.com/) or
 [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
-from menu option `4`, or let **Complete setup** install it with `winget` and save the token. The
-per-tunnel screen updates the token, turns a provider on/off and verifies it.
+in **Complete setup** (menu option `2`). Lumadesk installs it for you: `winget` first, and if
+`winget` is missing or fails it downloads the official binary into `<data dir>\bin` and uses that
+directly. Setup then asks for the ngrok authtoken, saves it in `<data dir>\tunnels.json` and
+applies it globally with `ngrok config add-authtoken`. The per-tunnel screen (option `4`) updates
+the token, installs, turns a provider on/off and verifies it.
 
 Before every start Lumadesk verifies the tunnel: if exactly one is installed it becomes the
 default, if several are installed you are asked which one to use, and if the token/binary check

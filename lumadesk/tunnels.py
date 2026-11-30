@@ -69,12 +69,13 @@ class Tunnel:
 def start_ngrok(
     port: int,
     *,
+    exe: str | None = None,
     timeout: float = 15.0,
     sleep: Callable[[float], None] = time.sleep,
     fetch: Callable[[str], dict] = _http_json,
 ) -> Tunnel | None:
     """Start `ngrok http <port>` as a child and poll its API for the URL."""
-    exe = shutil.which("ngrok")
+    exe = exe or shutil.which("ngrok")
     if exe is None:
         return None
     # Fixed argv, no shell, port is an int.
@@ -98,11 +99,12 @@ def start_ngrok(
 def start_cloudflared(
     port: int,
     *,
+    exe: str | None = None,
     timeout: float = 15.0,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Tunnel | None:
     """Start `cloudflared tunnel --url http://localhost:<port>` and parse its log for the URL."""
-    exe = shutil.which("cloudflared")
+    exe = exe or shutil.which("cloudflared")
     if exe is None:
         return None
     # Fixed argv, no shell, port is an int.
@@ -127,12 +129,15 @@ def start_cloudflared(
     return None
 
 
-def detect(port: int, provider: str, *, timeout: float = 15.0) -> Tunnel | None:
+def detect(port: int, provider: str, data_dir=None, *, timeout: float = 15.0) -> Tunnel | None:
+    from . import tunnel_settings
+
+    exe = tunnel_settings.binary_path(provider, data_dir)
     if provider == "ngrok":
         url = ngrok_url(port)
         if url:
             return Tunnel("ngrok", url)
-        return start_ngrok(port, timeout=timeout)
+        return start_ngrok(port, exe=exe, timeout=timeout)
     if provider == "cloudflared":
-        return start_cloudflared(port, timeout=timeout)
+        return start_cloudflared(port, exe=exe, timeout=timeout)
     return None

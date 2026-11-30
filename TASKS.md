@@ -169,3 +169,11 @@ PHASE E — v0.2.0 (TREE MENU, NAMES, CLEAN PUBLISH)
         ACCEPT: tests/test_terminal.py admin tests, 275 tests + ruff, and
         memory/evidence/pads-input.txt — 18/18 PASS (phone gestures, keyboard pad, shell labels,
         admin request answered, desktop absolute mouse). Published as v0.2.2.
+[x] T38 v0.2.3: make the tunnel install work end to end from main.py. Try winget, then download
+        the official ngrok/cloudflared Windows binary into <data dir>/bin and use it directly.
+        Setup asks for the ngrok authtoken and applies it with `ngrok config add-authtoken`
+        (also stored in tunnels.json, never printed). Verify/start resolve the managed binary.
+        Live run: no winget needed, authtoken accepted, tunnel https://…ngrok-free.dev served
+        /healthz and /login with 200, ngrok child stopped with the app.
+        ACCEPT: tests/test_setup.py fallback tests, tests/test_tunnels.py managed-binary test,
+        286 tests + ruff, memory/evidence/ngrok-setup.txt (7/7 PASS), publish-v023.

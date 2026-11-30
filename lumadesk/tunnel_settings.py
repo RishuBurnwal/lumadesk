@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 PROVIDERS = ("ngrok", "cloudflared")
+BINARY_NAMES = {"ngrok": ("ngrok.exe", "ngrok"),
+                "cloudflared": ("cloudflared.exe", "cloudflared")}
 TOKEN_MAX = 200
 _TOKEN_BAD = re.compile(r"[\x00-\x1f\x7f]")
 
@@ -100,17 +102,43 @@ def set_active(data_dir: Path | str, provider: str) -> dict[str, Any]:
     return data
 
 
-def installed(provider: str) -> bool:
-    return shutil.which(provider) is not None
+def managed_dir(data_dir: Path | str) -> Path:
+    """Where Lumadesk keeps a tunnel binary it downloaded itself."""
+    return Path(data_dir) / "bin"
 
 
-def installed_providers() -> list[str]:
-    return [name for name in PROVIDERS if installed(name)]
+def managed_binary(provider: str, data_dir: Path | str) -> Path | None:
+    for name in BINARY_NAMES.get(provider, ()):
+        candidate = managed_dir(data_dir) / name
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def binary_path(provider: str, data_dir: Path | str | None = None) -> str | None:
+    """PATH first, then a binary Lumadesk downloaded into the data dir."""
+    found = shutil.which(provider)
+    if found:
+        return found
+    if data_dir is not None:
+        managed = managed_binary(provider, data_dir)
+        if managed is not None:
+            return str(managed)
+    return None
+
+
+def installed(provider: str, data_dir: Path | str | None = None) -> bool:
+    return binary_path(provider, data_dir) is not None
+
+
+def installed_providers(data_dir: Path | str | None = None) -> list[str]:
+    return [name for name in PROVIDERS if installed(name, data_dir)]
 
 
 def enabled_installed(data_dir: Path | str) -> list[str]:
     data = load(data_dir)
-    return [name for name in installed_providers() if data["providers"][name]["enabled"]]
+    return [name for name in installed_providers(data_dir)
+            if data["providers"][name]["enabled"]]
 
 
 def active_provider(data_dir: Path | str) -> str:
@@ -141,7 +169,7 @@ def verify(data_dir: Path | str, provider: str) -> tuple[bool, str]:
     """Check the binary exists and, for ngrok, that a token is available."""
     if provider not in PROVIDERS:
         return False, f"unknown tunnel {provider!r}"
-    if not installed(provider):
+    if not installed(provider, data_dir):
         return False, f"{provider} is not installed"
     if provider == "ngrok" and not token(data_dir, provider):
         return False, "ngrok is installed but no token is saved"
@@ -154,7 +182,7 @@ def describe(data_dir: Path | str) -> list[str]:
     lines = []
     for name in PROVIDERS:
         entry = data["providers"][name]
-        state = "installed" if installed(name) else "missing"
+        state = "installed" if installed(name, data_dir) else "missing"
         enabled = "on" if entry["enabled"] else "off"
         token_state = mask(entry["token"])
         marker = " *active*" if active_provider(data_dir) == name else ""

@@ -1,0 +1,9 @@
+[PASS] setup saves the ngrok token
+[PASS] verify reports ngrok ready
+[PASS] the raw token is never printed
+[PASS] ngrok tunnel URL appears in the banner https://fretful-ranging-putdown.ngrok-free.dev
+[PASS] public ngrok URL serves /healthz https://fretful-ranging-putdown.ngrok-free.dev/healthz -> 200
+[PASS] public ngrok URL serves the login page https://fretful-ranging-putdown.ngrok-free.dev/login -> 200
+[PASS] ngrok child is stopped with Lumadesk
+
+RESULT: PASS (7/7)
