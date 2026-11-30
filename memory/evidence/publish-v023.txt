@@ -1,0 +1,58 @@
+v0.2.3 publish record
+
+repository           : https://github.com/RishuBurnwal/lumadesk
+default branch       : main
+published files      : 47 (origin/main)
+unwanted on main     : none
+published version    : __version__ = "0.2.3"
+tags on origin       : ['v0.1.0', 'v0.1.0^{}', 'v0.2.0', 'v0.2.0^{}', 'v0.2.1', 'v0.2.1^{}', 'v0.2.2', 'v0.2.2^{}', 'v0.2.3', 'v0.2.3^{}']
+runtime data tracked : none (no db/key/tunnels.json)
+
+origin/main tree:
+  .gitattributes
+  .gitignore
+  CHANGELOG.md
+  CODE_OF_CONDUCT.md
+  CONTRIBUTING.md
+  LICENSE
+  README.md
+  SECURITY.md
+  VENDOR.md
+  docs/images/host-console.png
+  docs/images/input.png
+  docs/images/viewer.png
+  docs/mindmap.md
+  lumadesk/__init__.py
+  lumadesk/auth.py
+  lumadesk/banner.py
+  lumadesk/capture.py
+  lumadesk/config.py
+  lumadesk/db.py
+  lumadesk/input_ctl.py
+  lumadesk/logging_setup.py
+  lumadesk/netinfo.py
+  lumadesk/rtc.py
+  lumadesk/server.py
+  lumadesk/sessions.py
+  lumadesk/setup.py
+  lumadesk/terminal.py
+  lumadesk/transfers.py
+  lumadesk/tunnel_settings.py
+  lumadesk/tunnels.py
+  lumadesk/updater.py
+  main.py
+  pyproject.toml
+  requirements-dev.txt
+  requirements.txt
+  web/admin.html
+  web/login.html
+  web/static/admin.js
+  web/static/link.js
+  web/static/login.js
+  web/static/style.css
+  web/static/transfer.js
+  web/static/viewer.js
+  web/vendor/VENDOR.md
+  web/vendor/xterm.css
+  web/vendor/xterm.js
+  web/viewer.html
